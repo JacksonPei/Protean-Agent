@@ -64,7 +64,7 @@ async function loadModelList(provider){
     const free = ms.filter(m=>m.free), freeTools = free.filter(m=>m.tools);
     msg.textContent = `${ms.length} models on ${modelCatalog.endpoint}` +
       (free.length ? ` · ${free.length} free, ${freeTools.length} of those tool-capable (Protean needs tool calling)` : "") +
-      ` · choose models from the selectors above`;
+      ` · choose a Loop LLM and Gate model above`;
   } else {
     msg.textContent = modelCatalog.error ? `model list unavailable: ${modelCatalog.error}` : "";
   }
@@ -91,9 +91,10 @@ function yourModelsCard(st){
                   : `<a class="reveal" onclick="pinModel('${esc(p.provider)}','${esc(p.model)}','default')" title="make this ${esc(p.provider)}'s default">make default</a>`}
       <a class="reveal" onclick="pinModel('${esc(p.provider)}','${esc(p.model)}','unpin')" title="remove from your list">remove</a>
     </div>`).join("") || `<div class="meta">No models pinned yet — add one below.</div>`;
-  // The add row is self-contained: pick any provider + type/choose a model id,
-  // then Add. Works even for providers with no live catalog. The datalist
-  // suggests the CURRENT provider's models (the only one we've fetched).
+  // The add row is self-contained: pick any provider, choose a catalog model,
+  // then add it to the Chat switcher. The model selector stays disabled while
+  // its catalog is loading, so a slow earlier request cannot close/replace an
+  // open dropdown after the user chooses a different provider.
   const provOpts = providers.map(n => `<option value="${esc(n)}" ${n===st.provider?"selected":""}>${esc(n)}</option>`).join("");
   // Populate the model <select> for the initially-selected provider once the
   // card is in the DOM (a fresh fetch of that provider's catalog).
@@ -103,9 +104,9 @@ function yourModelsCard(st){
       <div class="settings-note">Only controls the models shown in Chat's switcher. It does not change the Agent's active Provider or LLM until you select one there.</div>
       ${rows}
       <div class="addmodel">
-        <select id="add-prov" onfocus="markEditing()" onchange="loadAddModels(this.value)">${provOpts}</select>
-        <select id="add-model"><option value="">loading models…</option></select>
-        <button class="save" onclick="addPinnedModel()">Add</button>
+        <select id="add-prov" onfocus="markEditing()" onchange="markEditing();loadAddModels(this.value)">${provOpts}</select>
+        <select id="add-model" disabled onchange="markEditing();setPinnedModelReady()"><option value="">loading models…</option></select>
+        <button class="save" id="add-model-btn" disabled onclick="addPinnedModel()">Add to Chat</button>
       </div>
       <div class="meta" style="margin-top:6px" id="add-msg">Pick a provider, choose a model, then Add.</div>
     </div>`;
@@ -113,35 +114,71 @@ function yourModelsCard(st){
 
 // Fill the add-row model <select> with a provider's catalog (any provider, not
 // just the active one — the backend takes a ?provider= override).
+let addModelsRequest = 0;
 async function loadAddModels(provider){
   const sel = document.getElementById("add-model");
   const msg = document.getElementById("add-msg");
   if (!sel) return;
+  const request = ++addModelsRequest;
   sel.innerHTML = `<option value="">loading ${esc(provider)} models…</option>`;
+  sel.disabled = true;
+  const add = document.getElementById("add-model-btn");
+  if (add) add.disabled = true;
+  if (msg) msg.textContent = `Loading ${provider} models…`;
   let data;
-  try { data = await (await fetch("/api/models?provider=" + encodeURIComponent(provider))).json(); }
-  catch(e){ sel.innerHTML = `<option value="">couldn't load — pick another provider</option>`; return; }
+  try {
+    const r = await fetch("/api/models?provider=" + encodeURIComponent(provider));
+    if (!r.ok) throw new Error(`catalog request failed (${r.status})`);
+    data = await r.json();
+  } catch(e){
+    if (request !== addModelsRequest || document.getElementById("add-prov")?.value !== provider) return;
+    sel.innerHTML = `<option value="">couldn't load — pick another provider</option>`;
+    if (msg) msg.textContent = `Couldn't load ${provider}'s model catalog. Try again or select another provider.`;
+    return;
+  }
+  // Ignore a late response from a previously selected provider. Without this
+  // guard, its DOM write closes the newer native <select> popup and makes a
+  // model click look like it did nothing.
+  if (request !== addModelsRequest || document.getElementById("add-prov")?.value !== provider) return;
   const ms = data.models || [];
   sel.innerHTML = `<option value="">choose a model…</option>` + ms.map(m => {
     const meta = [m.free ? "free" : (m.price_out != null ? `$${m.price_in}/$${m.price_out}` : ""),
                   m.context ? Math.round(m.context/1000) + "k" : ""].filter(Boolean).join(" · ");
     return `<option value="${esc(m.id)}">${esc(m.id)}${meta ? "  ("+esc(meta)+")" : ""}</option>`;
   }).join("");
+  sel.disabled = !ms.length;
   if (msg) msg.innerHTML = data.listed
-    ? `${ms.length} models on <b>${esc(provider)}</b>. Choose one and Add — or star models in the catalog below.`
+    ? `${ms.length} models on <b>${esc(provider)}</b>. Choose one, then use Add to Chat.`
     : data.error
       ? `Couldn't list <b>${esc(provider)}</b>: <span style="color:var(--bad)">${esc(data.error)}</span> — showing its defaults only.`
       : `No live catalog for <b>${esc(provider)}</b> (only its defaults shown). Set its API key to list more.`;
 }
 
+function setPinnedModelReady(){
+  const model = document.getElementById("add-model")?.value;
+  const add = document.getElementById("add-model-btn");
+  if (add) add.disabled = !model;
+  const msg = document.getElementById("add-msg");
+  if (msg && model) msg.textContent = `Ready to add ${model} to Chat's switcher.`;
+}
+
 async function addPinnedModel(){
   const provider = document.getElementById("add-prov")?.value;
   const model = document.getElementById("add-model")?.value;
-  if (!provider || !model) return;
-  await pinModel(provider, model, "pin");   // refreshes; the row appears in the list
+  const msg = document.getElementById("add-msg");
+  if (!provider || !model) {
+    if (msg) msg.textContent = "Choose a provider and model first.";
+    return;
+  }
+  if (msg) msg.textContent = `Adding ${model} to Chat…`;
+  const r = await pinModel(provider, model, "pin");   // refreshes; the row appears in the list
+  const refreshedMsg = document.getElementById("add-msg");
+  if (r?.error && refreshedMsg) refreshedMsg.textContent = `Couldn't add model: ${r.error}`;
+  if (!r?.error && refreshedMsg) refreshedMsg.textContent = `${model} is now available in Chat's switcher.`;
 }
 
 async function pinModel(provider, model, action){
   const r = await postJSON("/api/pin", {provider, model, action});
   if (!r.error){ editing = false; await refresh(); }
+  return r;
 }

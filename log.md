@@ -11,6 +11,8 @@
 - Removed the inherited inline-code surface from the Loop and Gate values so all three active-model cards render directly on the dark trace background.
 - Styled the independently scrollable workspace and Chat panes with hidden-at-rest, slim contextual scrollbars; the divider handle now appears only while it is hovered or dragged.
 - Unified both clauses in the active-model explanation with the same signal-green color, and moved Provider, Loop, and Gate helper text below their respective selectors.
+- Made both active-model explanation clauses bold, renamed the runtime Model control to **Loop LLM**, and moved the provider catalog-status message beneath the complete three-control row.
+- Hardened the Chat-switcher model picker against slow catalog-response races, disabled it while loading, and added explicit ready/success/error feedback for adding a selected model.
 
 ## 2026-07-24 - Dashboard settings clarity and visual simplification
 

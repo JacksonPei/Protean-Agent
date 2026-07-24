@@ -571,3 +571,5 @@ main::-webkit-scrollbar-thumb:hover,#dock .chatlog::-webkit-scrollbar-thumb:hove
    supporting detail after its choice rather than inside its heading. */
 .runtime-explainer,.runtime-explainer span,.runtime-explainer span:first-child{color:var(--signal)}
 .config-help{display:block;margin-top:7px;color:#666;font-size:10.5px;font-weight:500;line-height:1.35}
+.runtime-explainer span{font-weight:700}
+.provider-settings .model-list-note{margin:10px 0 14px;padding:8px 10px;border-left:3px solid #121212;background:#f4f4ef;color:#555;line-height:1.45}

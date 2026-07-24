@@ -273,13 +273,13 @@ const VIEWS = {
       <div class="settings-config">
       <label class="fld config-field provider-field"><span class="config-label"><i>1</i>Provider</span>
         <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select><small class="config-help">Where models and credentials come from</small></label>
-      ${st.base_url?`<div class="meta" style="margin:4px 0 8px">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list below comes from it.</div>`:""}
-      <label class="fld config-field loop-field"><span class="config-label"><i>2</i>Model</span>
+      <label class="fld config-field loop-field"><span class="config-label"><i>2</i>Loop LLM</span>
         <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select><small class="config-help">Runs the loop and needs tool calling</small></label>
       <label class="fld config-field gate-field"><span class="config-label"><i>3</i>Gate / summary model</span>
         <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select><small class="config-help">Decides memory needs and distills chats; pick something cheap and terse</small></label>
-      <div class="meta" id="model-list-msg" style="margin:4px 0 8px"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
       </div>
+      ${st.base_url?`<div class="meta model-list-note">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list above comes from it.</div>`:""}
+      <div class="meta model-list-note" id="model-list-msg"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
       <div class="api-keys config-field keys-field"><div class="field-title"><span><i>4</i>API keys</span><small>Credentials for the selected provider</small></div>
       ${providerKeys}
       <div class="meta key-note">⚠️: Keys stay in your local <code>.env</code> — never sent back to this page (only a set/not-set status and the last 4 digits). Leave a field blank to keep the current key.</div>
