@@ -543,3 +543,10 @@ main{background-color:#f7f7f2;background-image:linear-gradient(rgba(18,18,18,.03
 .provider-settings{border-top:3px solid #121212}.provider-settings .settings-note{border-color:#121212;border-radius:5px;background:#fff;color:#333}.settings-note .eyebrow{color:var(--accent)}.settings-note strong{color:#121212}
 .config-field{border-color:#bfbfb7;border-radius:5px;background:#fff;box-shadow:none}.config-field.provider-field{border-top-color:#121212}.config-field.loop-field{border-top-color:#f05a40}.config-field.gate-field{border-top-color:#66a4ff}.config-label{color:#121212}.config-label i,.field-title i{border-radius:3px;background:#121212;color:var(--signal)}.config-field.loop-field .config-label i{background:#f05a40;color:#fff}.config-field.gate-field .config-label i{background:#66a4ff;color:#fff}.config-field select{border-radius:4px}.keys-field{border-top-color:var(--signal);background:#fff}.field-title{color:#121212}.field-title i{background:var(--signal);color:#121212}.api-key-field{border-color:#bbb;border-radius:4px;background:#fafaf7}.key-note{border-left:3px solid #f05a40;border-radius:0;background:#fff8e4;color:#5a4612!important}
 @media (prefers-reduced-motion:reduce){nav::before,.runtime-hero::before{animation:none}}
+
+/* A light sage navigation rail ties the signal-green trace treatment back to
+   the workspace, without competing with the live configuration panel. */
+nav{background-color:#e6eee1;background-image:linear-gradient(rgba(18,18,18,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(18,18,18,.055) 1px,transparent 1px);background-size:18px 18px;border-right-color:#bdc9b8}
+nav::before{border-color:#121212;background:var(--signal);box-shadow:inset 0 0 0 7px #e6eee1,0 0 0 1px #121212;animation:nav-scan 3.6s steps(2,end) infinite}
+.brand{color:#121212}.brand small,#nav-toggle,nav .grp,nav .n{color:#66705f}nav a{color:#31372e}nav a:hover{background:rgba(255,255,255,.62);color:#121212}nav a.on{background:#121212;color:var(--signal);box-shadow:3px 3px 0 rgba(18,18,18,.18)}
+@media (prefers-reduced-motion:reduce){nav::before{animation:none}}
