@@ -7,6 +7,7 @@
 - Split **Provider & keys** into clearly differentiated Provider, Loop, Gate, and API-key role cards, with distinct technical role markers and concise purpose text for each setting.
 - Kept the selected-provider credential warning below its API-key field, now visually separated from runtime model controls.
 - Replaced the black navigation rail with a light sage technical grid; the active page now uses the same black-and-signal-green relationship as the live trace panel.
+- Tuned the Active agent configuration role colors to sage, warm coral, and mist blue; Loop and Gate model names now use those high-contrast colors instead of white.
 
 ## 2026-07-24 - Dashboard settings clarity and visual simplification
 
