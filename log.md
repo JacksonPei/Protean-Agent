@@ -8,6 +8,7 @@
 - Kept the selected-provider credential warning below its API-key field, now visually separated from runtime model controls.
 - Replaced the black navigation rail with a light sage technical grid; the active page now uses the same black-and-signal-green relationship as the live trace panel.
 - Tuned the Active agent configuration role colors to sage, warm coral, and mist blue; Loop and Gate model names now use those high-contrast colors instead of white.
+- Removed the inherited inline-code surface from the Loop and Gate values so all three active-model cards render directly on the dark trace background.
 
 ## 2026-07-24 - Dashboard settings clarity and visual simplification
 

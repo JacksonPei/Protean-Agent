@@ -554,4 +554,4 @@ nav::before{border-color:#121212;background:var(--signal);box-shadow:inset 0 0 0
 /* Keep the three runtime roles legible against the trace card while echoing
    the sage rail and the restrained warm/cool signal palette. */
 .runtime-item.provider{box-shadow:inset 3px 0 #b8e986}.runtime-item.loop{box-shadow:inset 3px 0 #ff9d7c}.runtime-item.gate{box-shadow:inset 3px 0 #9ccfe0}
-.runtime-item.provider b{color:#dfffb4}.runtime-item.loop code{color:#ffc0a8}.runtime-item.gate code{color:#bde8f4}
+.runtime-item.provider b{color:#dfffb4}.runtime-item.loop code,.runtime-item.gate code{border:0;background:transparent;padding:0;border-radius:0}.runtime-item.loop code{color:#ffc0a8}.runtime-item.gate code{color:#bde8f4}
