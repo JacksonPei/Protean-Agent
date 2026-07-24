@@ -24,35 +24,58 @@ async function saveSettings(){
 }
 function markEditing(){ editing = true; }
 
-// Model picker: fill the settings datalist from /api/models (the active
-// endpoint's live catalog; on OpenRouter each entry says free / tool support).
-// Protean's loop needs tool calling, so tool-less models are labelled as such.
+// Model picker: fill the two settings selects from the selected provider's
+// catalog. Protean's loop needs tool calling, so tool-less models are labelled.
 let modelCatalog = null;
-async function loadModelList(){
-  const dl = document.getElementById("model-list");
-  if (!dl) return;
+async function loadModelList(provider){
+  const loop = document.getElementById("set-model");
+  const gate = document.getElementById("set-small-model");
+  if (!loop || !gate) return;
+  loop.innerHTML = `<option value="">loading models…</option>`;
+  gate.innerHTML = `<option value="">loading models…</option>`;
   if (modelCatalog === null){
-    try { modelCatalog = await (await fetch("/api/models")).json(); }
+    try { modelCatalog = await (await fetch("/api/models?provider=" + encodeURIComponent(provider))).json(); }
     catch(e){ modelCatalog = {models:[], listed:false}; }
+  } else if (modelCatalog.provider !== provider) {
+    try { modelCatalog = await (await fetch("/api/models?provider=" + encodeURIComponent(provider))).json(); }
+    catch(e){ modelCatalog = {models:[], listed:false, provider}; }
   }
+  // A user can switch providers before an earlier catalog request finishes.
+  // Do not let that slower response replace the newer provider's selectors.
+  if (document.getElementById("set-provider")?.value !== provider) return;
   const ms = modelCatalog.models || [];
-  dl.innerHTML = ms.map(m => {
+  const st = (D && D.settings) || {};
+  const main = provider === st.provider ? st.model : modelCatalog.model;
+  const small = provider === st.provider ? st.small_model : modelCatalog.small_model;
+  const modelOptions = (selected) => {
+    const items = ms.some(m => m.id === selected) ? ms : [{id:selected}, ...ms];
+    return items.filter(m => m.id).map(m => {
     const price = m.free ? "free" : (m.price_out != null ? `$${m.price_in}/$${m.price_out} per M` : "");
     const tags = [price, m.tools === false ? "chat-only" : "", m.reasoning ? "reasoning" : "",
                   m.context ? Math.round(m.context/1000) + "k ctx" : ""].filter(Boolean).join(" · ");
-    return `<option value="${esc(m.id)}">${esc(tags)}</option>`;
-  }).join("");
+      return `<option value="${esc(m.id)}" ${m.id === selected ? "selected" : ""}>${esc(m.id)}${tags ? " — " + esc(tags) : ""}</option>`;
+    }).join("");
+  };
+  loop.innerHTML = modelOptions(main);
+  gate.innerHTML = modelOptions(small);
   const msg = document.getElementById("model-list-msg");
   if (!msg) return;
   if (modelCatalog.listed){
     const free = ms.filter(m=>m.free), freeTools = free.filter(m=>m.tools);
     msg.textContent = `${ms.length} models on ${modelCatalog.endpoint}` +
       (free.length ? ` · ${free.length} free, ${freeTools.length} of those tool-capable (Protean needs tool calling)` : "") +
-      ` · type in the field above to search`;
+      ` · choose models from the selectors above`;
   } else {
     msg.textContent = modelCatalog.error ? `model list unavailable: ${modelCatalog.error}` : "";
   }
   renderCatalog();
+}
+
+function updateProviderSettings(provider){
+  document.querySelectorAll("[data-provider-key]").forEach(field => {
+    field.style.display = field.dataset.providerKey === provider ? "flex" : "none";
+  });
+  loadModelList(provider);
 }
 
 // The catalog browser (shown when the endpoint lists models, i.e. OpenRouter):
@@ -123,7 +146,13 @@ function renderCatalog(){
 function renderCatalogList(){
   const list = document.getElementById("cat-list");
   if (!list || !modelCatalog) return;
-  const st = (D && D.settings) || {};
+  const saved = (D && D.settings) || {};
+  // While editing, the catalog belongs to the provider selected in Settings,
+  // not necessarily the provider that is still running this chat.
+  const st = {...saved,
+    provider: document.getElementById("set-provider")?.value || saved.provider,
+    model: document.getElementById("set-model")?.value || saved.model,
+    small_model: document.getElementById("set-small-model")?.value || saved.small_model};
   const all = modelCatalog.models || [];
   const q = catFilter.q.trim().toLowerCase();
   const shown = all.filter(m => (!q || m.id.toLowerCase().includes(q))
@@ -155,10 +184,13 @@ function renderCatalogList(){
 // the other slot (main vs gate) as-is. Live for the next turn.
 async function switchModel(id, asGate){
   const st = (D && D.settings) || {};
+  const provider = document.getElementById("set-provider")?.value || st.provider;
+  const model = document.getElementById("set-model")?.value || st.model;
+  const smallModel = document.getElementById("set-small-model")?.value || st.small_model;
   const msg = document.getElementById("free-switch-msg");
   if (msg) msg.textContent = "switching…";
-  const r = await applyModel({provider: st.provider,
-    model: asGate ? st.model : id, small_model: asGate ? id : st.small_model});
+  const r = await applyModel({provider,
+    model: asGate ? model : id, small_model: asGate ? id : smallModel});
   if (msg) msg.textContent = r.error ? ("Error: " + r.error)
                                      : (asGate ? "Gate model is now " : "Model is now ") + id + ". Applies from your next message.";
 }
@@ -230,4 +262,3 @@ async function pinModel(provider, model, action){
   const r = await postJSON("/api/pin", {provider, model, action});
   if (!r.error){ editing = false; await refresh(); }
 }
-

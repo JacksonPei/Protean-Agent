@@ -254,24 +254,25 @@ const VIEWS = {
   },
   settings(d){
     const st = d.settings || {providers:[]};
-    let h = `<div class="card">Current: <b>${esc(st.provider)}</b> · loop brain <code>${esc(st.model)}</code> · gate &amp; summarizer <code>${esc(st.small_model)}</code><div class="meta" style="margin:4px 0 0">two jobs, two brains: the loop brain answers you; the small gate model decides memory retrieval and distills chats</div></div>`;
+    const providerKeys = st.providers.map(p => `<label class="fld" data-provider-key="${esc(p.name)}" style="display:${p.name === st.provider ? "flex" : "none"}"><span>${esc(p.name)} key <span class="meta">(${esc(p.key_env)})</span>
+      ${p.key_set ? `<span class="srcpill" style="background:var(--good-soft);color:var(--good)">set ····${esc(p.key_last4)}</span>`
+                   : `<span class="srcpill apple">not set</span>`}</span>
+      <input type="password" data-key="${esc(p.key_env)}" placeholder="${p.key_set ? "key on file — blank keeps it" : "paste key"}"></label>`).join("");
+    let h = `<div class="card">Using Provider: <b>${esc(st.provider)}</b><br>Loop LLM: <code>${esc(st.model)}</code><br>Gate &amp; summarizer: <code>${esc(st.small_model)}</code><div class="meta" style="margin:8px 0 0">⚠️:&nbsp;&nbsp;the loop llm gives you the answers; the small gate llm decides memory retrieval and distills chats.</div></div>`;
     h += yourModelsCard(st);
-    h += `<h2>Provider &amp; keys (BYOK)</h2><div class="card">
+    h += `<h2>Provider &amp; keys</h2><div class="card">
       <label class="fld">Provider
-        <select id="set-provider" onfocus="markEditing()">${st.providers.map(p=>`<option value="${p.name}" ${p.name===st.provider?"selected":""}>${p.name}${p.name===st.provider?` — now: ${esc(st.model)}`:` — provider default: ${esc(p.default_model)}`}</option>`).join("")}</select></label>
+        <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
       ${st.base_url?`<div class="meta" style="margin:4px 0 8px">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list below comes from it.</div>`:""}
-      <details class="adv"><summary>Type a model id manually (advanced; the catalog below switches in one click)</summary>
-      <label class="fld">Model (runs the loop; needs tool calling) <input id="set-model" list="model-list" onfocus="markEditing()" placeholder="blank = provider default" value="${st.model===st.providers.find(p=>p.name===st.provider)?.default_model?"":esc(st.model)}"></label>
-      <label class="fld">Gate / summary model (the small model that decides whether a message needs memory, and distills chats into facts; pick something cheap and terse) <input id="set-small-model" list="model-list" onfocus="markEditing()" placeholder="blank = provider default" value="${st.small_model===st.providers.find(p=>p.name===st.provider)?.default_small_model?"":esc(st.small_model)}"></label>
-      <datalist id="model-list"></datalist>
-      <div class="meta" id="model-list-msg" style="margin:4px 0 8px"></div></details>${(setTimeout(loadModelList,0),"")}
-      <details class="adv" ${st.providers.find(p=>p.name===st.provider)?.key_set?"":"open"}><summary>API keys (${st.providers.find(p=>p.name===st.provider)?.key_set?`${esc(st.provider)} key set`:`${esc(st.provider)} key needed`})</summary>
+      <label class="fld">Model (runs the loop; needs tool calling)
+        <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
+      <label class="fld">Gate / summary model (the small model that decides whether a message needs memory, and distills chats into facts; pick something cheap and terse)
+        <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
+      <div class="meta" id="model-list-msg" style="margin:4px 0 8px"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
+      <div class="adv"><div class="meta" style="margin:10px 0 4px">API keys</div>
       <div class="meta" style="margin:10px 0 4px">Keys stay in your local <code>.env</code> — never sent back to this page (only a set/not-set status and the last 4 digits). Leave a field blank to keep the current key.</div>
-      ${st.providers.map(p=>`<label class="fld"><span>${p.name} key <span class="meta">(${p.key_env})</span>
-        ${p.key_set?`<span class="srcpill" style="background:var(--good-soft);color:var(--good)">set ····${esc(p.key_last4)}</span>`
-                   :`<span class="srcpill apple">not set</span>`}</span>
-        <input type="password" data-key="${p.key_env}" placeholder="${p.key_set?"key on file — blank keeps it":"paste key"}"></label>`).join("")}
-      </details>
+      ${providerKeys}
+      </div>
       <div style="margin-top:12px"><button class="save" onclick="saveSettings()">Save &amp; switch</button>
         <span class="meta" id="set-msg" style="margin-left:10px"></span></div>
     </div>
@@ -441,4 +442,3 @@ const VIEWS = {
     return h;
   },
 };
-

@@ -1077,10 +1077,11 @@ def list_models(provider: str | None = None) -> dict:
     name = provider or s.provider
     prov = PROVIDERS.get(name)
     base = (s.base_url if name == s.provider else None) or (prov.base_url if prov else None)
+    is_active = name == s.provider
     out = {
         "provider": name,
-        "model": s.model or (prov.model if prov else ""),
-        "small_model": s.small_model or (prov.small_model if prov else ""),
+        "model": (s.model if is_active else "") or (prov.model if prov else ""),
+        "small_model": (s.small_model if is_active else "") or (prov.small_model if prov else ""),
         "endpoint": base or name,
     }
     # Where can this provider's models be listed? An explicit catalog_url wins

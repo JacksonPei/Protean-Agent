@@ -1,5 +1,15 @@
 # Change Log
 
+## 2026-07-24 - Dashboard Settings model and key controls
+
+- Reformatted the active LLM summary above **Your models** into separate Provider, Loop LLM, and Gate & summarizer lines, with a clearer explanation of the two model roles.
+- Simplified **Provider & keys**: removed the BYOK label and provider-specific explanatory suffixes.
+- Replaced manual model-ID fields with always-visible Loop and Gate model selectors populated from the selected provider's catalog.
+- Kept catalog one-click model selection aligned with the Provider currently selected in Settings, including before it is saved.
+- Changed API-key visibility so Settings displays only the key field for the currently selected provider.
+- Corrected provider-specific model catalog defaults when selecting a provider other than the one currently active.
+- Added regression coverage for provider-specific selector defaults and isolated the pinned-model tests from a local Yunwu API key.
+
 ## 2026-07-24 - Yunwu OpenAI-compatible DeepSeek provider
 
 - Added the `yunwu` provider using Yunwu's OpenAI-compatible endpoint, `https://yunwu.ai/v1`.

@@ -79,6 +79,20 @@ def test_model_listing_falls_back_without_a_catalog(name, monkeypatch):
         assert PROVIDERS[name].flagship in ids
 
 
+def test_provider_override_uses_that_providers_default_models(monkeypatch):
+    """Changing the Settings provider must not show the former provider's
+    explicit model IDs in the Loop and Gate selectors."""
+    from protean.ops import dashboard
+
+    monkeypatch.setenv("PROTEAN_PROVIDER", "yunwu")
+    monkeypatch.setenv("PROTEAN_MODEL", "custom-yunwu-loop")
+    monkeypatch.setenv("PROTEAN_SMALL_MODEL", "custom-yunwu-gate")
+    result = dashboard.list_models("minimax")  # no catalog request needed
+
+    assert result["model"] == PROVIDERS["minimax"].model
+    assert result["small_model"] == PROVIDERS["minimax"].small_model
+
+
 def test_bad_key_gives_a_fixable_error_not_a_codec_crash(monkeypatch):
     """A key with a stray non-latin-1 char (a mis-pasted arrow/smart-quote) must
     NOT crash the whole catalog with an opaque codec error — it should return a
