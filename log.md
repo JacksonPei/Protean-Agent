@@ -9,6 +9,7 @@
 - Replaced the black navigation rail with a light sage technical grid; the active page now uses the same black-and-signal-green relationship as the live trace panel.
 - Tuned the Active agent configuration role colors to sage, warm coral, and mist blue; Loop and Gate model names now use those high-contrast colors instead of white.
 - Removed the inherited inline-code surface from the Loop and Gate values so all three active-model cards render directly on the dark trace background.
+- Styled the independently scrollable workspace and Chat panes with hidden-at-rest, slim contextual scrollbars; the divider handle now appears only while it is hovered or dragged.
 
 ## 2026-07-24 - Dashboard settings clarity and visual simplification
 
