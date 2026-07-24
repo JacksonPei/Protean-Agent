@@ -14,8 +14,10 @@ from protean.tools.registry import ToolRegistry
 
 def build_registry(conn: sqlite3.Connection, settings: Settings, memory=None) -> ToolRegistry:
     registry = ToolRegistry()
-    registry.register(calendar.make_tool(conn, settings.home, apple_calendar=settings.apple_calendar))
-    registry.register(calendar.make_list_tool(conn))   # read side: "what's on my calendar?"
+    registry.register(
+        calendar.make_tool(conn, settings.home, apple_calendar=settings.apple_calendar)
+    )
+    registry.register(calendar.make_list_tool(conn))  # read side: "what's on my calendar?"
     registry.register(notes.make_tool(conn))
     registry.register(messages.make_tool(settings.home))
     # Web search — pairs with create_event for the multi-tool loop demo
@@ -32,7 +34,11 @@ def build_registry(conn: sqlite3.Connection, settings: Settings, memory=None) ->
     # Experimental tools — off by default; opt in with PROTEAN_EXPERIMENTAL=1.
     # delegate_task (sub-agents via pi) is live; terminal/browser/cron are
     # still skeletons that report "coming soon".
-    if getattr(settings, "experimental", False) or os.getenv("PROTEAN_EXPERIMENTAL", "") in ("1", "true", "yes"):
+    if getattr(settings, "experimental", False) or os.getenv("PROTEAN_EXPERIMENTAL", "") in (
+        "1",
+        "true",
+        "yes",
+    ):
         from protean.tools import experimental
 
         for t in experimental.make_tools(settings):
@@ -56,6 +62,8 @@ def build_registry(conn: sqlite3.Connection, settings: Settings, memory=None) ->
                 registry.register(t)
             registry.mcp_bridge = bridge  # so Protean.close() can stop the servers
         except ImportError:
-            print("mcp.json found but the 'mcp' package is missing — pip install 'protean-agent[mcp]'")
+            print(
+                "mcp.json found but the 'mcp' package is missing — pip install 'protean-agent[mcp]'"
+            )
 
     return registry

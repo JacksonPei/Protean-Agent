@@ -61,9 +61,16 @@ class Memory:
         return "\n\n".join(f"### {s.name}\n{s.body}" for s in matched)
 
     # ---- write paths
-    def log_chat(self, user_message: str, reply: str, session_id: str = "default",
-                 source: str = "cli", meta: dict | None = None) -> None:
+    def log_chat(
+        self,
+        user_message: str,
+        reply: str,
+        session_id: str = "default",
+        source: str = "cli",
+        meta: dict | None = None,
+    ) -> None:
         import json as _json
+
         self.conn.execute(
             "INSERT INTO chat_log (role, content, session_id, source) VALUES ('user', ?, ?, ?)",
             (user_message, session_id, source),
@@ -109,13 +116,15 @@ class Memory:
                 "SELECT content FROM chat_log WHERE session_id = ? AND role = 'user' ORDER BY id LIMIT 1",
                 (r["session_id"],),
             ).fetchone()
-            out.append({
-                "id": r["session_id"],
-                "title": (first["content"][:60] if first else "(empty)"),
-                "messages": r["messages"],
-                "started_at": r["started_at"],
-                "last_at": r["last_at"],
-            })
+            out.append(
+                {
+                    "id": r["session_id"],
+                    "title": (first["content"][:60] if first else "(empty)"),
+                    "messages": r["messages"],
+                    "started_at": r["started_at"],
+                    "last_at": r["last_at"],
+                }
+            )
         return out
 
     def export_markdown(self) -> None:
@@ -132,9 +141,11 @@ class Memory:
         lines = [
             "# Protean memory",
             "",
-            "_A human-readable mirror of what Protean remembers. The source of truth is "
-            "`state.db` (the `facts` and `episodes` tables, keyword-searchable via FTS5); "
-            "this file is regenerated after every turn._",
+            (
+                "_A human-readable mirror of what Protean remembers. The source of truth is "
+                "`state.db` (the `facts` and `episodes` tables, keyword-searchable via FTS5); "
+                "this file is regenerated after every turn._"
+            ),
             "",
             f"## Facts — semantic memory ({len(facts)})",
             "",

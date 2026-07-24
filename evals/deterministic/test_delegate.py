@@ -10,12 +10,11 @@ from __future__ import annotations
 import subprocess
 from types import SimpleNamespace
 
+import pytest
+
 from evals.helpers import ScriptedClient, make_protean, response, text_block, tool_block
 from protean.config import Settings
 from protean.tools import experimental
-
-
-import pytest
 
 
 @pytest.fixture(autouse=True)
@@ -29,6 +28,7 @@ def fake_run(record, stdout="Done. Created hello.py.", returncode=0):
         record["argv"] = argv
         record["kwargs"] = kwargs
         return SimpleNamespace(stdout=stdout, stderr="", returncode=returncode)
+
     return run
 
 
@@ -38,7 +38,7 @@ def test_delegate_task_invokes_pi_print_mode(tmp_path, monkeypatch):
     comes back in the tool result."""
     record = {}
     monkeypatch.setenv("PROTEAN_EXPERIMENTAL", "1")
-    monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path / "ws"))   # keep it out of the repo
+    monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path / "ws"))  # keep it out of the repo
     monkeypatch.setattr(experimental.shutil, "which", lambda _: "/fake/bin/pi")
     monkeypatch.setattr(experimental.subprocess, "run", fake_run(record))
 
@@ -54,7 +54,7 @@ def test_delegate_task_invokes_pi_print_mode(tmp_path, monkeypatch):
     argv = record["argv"]
     assert argv[0] == "/fake/bin/pi"
     assert "-p" in argv and "create hello.py" in argv
-    assert "-a" in argv and "--no-session" in argv          # headless, non-interactive
+    assert "-a" in argv and "--no-session" in argv  # headless, non-interactive
     output = result.tool_calls[0]["output"]
     assert "Done. Created hello.py." in output and "saved to" in output.lower()
     # the run landed in the dated workspace with a manifest + transcript
@@ -71,10 +71,12 @@ def test_delegate_runs_pi_on_the_calling_model(tmp_path, monkeypatch):
     monkeypatch.setattr(experimental.shutil, "which", lambda _: "/fake/bin/pi")
     monkeypatch.setattr(experimental.subprocess, "run", fake_run(record))
     monkeypatch.setenv("MOONSHOT_API_KEY", "k")
-    tool = experimental.make_delegate_tool(Settings(home=tmp_path, provider="kimi", model="kimi-k3"))
+    tool = experimental.make_delegate_tool(
+        Settings(home=tmp_path, provider="kimi", model="kimi-k3")
+    )
     tool.fn(task="write fizzbuzz")
     argv = record["argv"]
-    assert "--provider" in argv and "moonshotai" in argv    # kimi -> pi's moonshotai
+    assert "--provider" in argv and "moonshotai" in argv  # kimi -> pi's moonshotai
     assert "--model" in argv and "kimi-k3" in argv
     assert "--api-key" in argv
 
@@ -103,7 +105,7 @@ def test_delegate_rejects_missing_cwd_and_empty_task(tmp_path, monkeypatch):
     monkeypatch.setattr(experimental.shutil, "which", lambda _: "/fake/bin/pi")
     tool = experimental.make_delegate_tool(Settings(home=tmp_path))
     assert "doesn't exist" in tool.fn(task="fix tests", cwd=str(tmp_path / "nope"))
-    assert "needs a 'task'" in tool.fn()   # empty model call → recovery text, no raise
+    assert "needs a 'task'" in tool.fn()  # empty model call → recovery text, no raise
 
 
 def test_delegate_failure_surfaces_stderr(tmp_path, monkeypatch):
@@ -127,4 +129,4 @@ def test_experimental_flag_gates_registration(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_EXPERIMENTAL", "1")
     app_on = make_protean(tmp_path / "on", client=ScriptedClient([]))
     assert "delegate_task" in app_on.tools._tools
-    assert "run_command" in app_on.tools._tools   # skeletons still registered
+    assert "run_command" in app_on.tools._tools  # skeletons still registered

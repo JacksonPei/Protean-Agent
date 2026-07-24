@@ -10,7 +10,7 @@ the turn and saves the result to the outbox.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, datetime
 
 from rich.console import Console
 
@@ -23,10 +23,12 @@ def main() -> None:
     console = Console()
     protean = Protean()
     if not protean.settings.apple_tools:
-        console.print("[dim]Tip: set PROTEAN_APPLE_TOOLS=1 to brief from your real Calendar and Mail.[/dim]")
+        console.print(
+            "[dim]Tip: set PROTEAN_APPLE_TOOLS=1 to brief from your real Calendar and Mail.[/dim]"
+        )
     result = protean.respond(PROMPT, source="brief")
     console.print(result.reply)
-    out = protean.settings.home / "outbox" / f"brief-{date.today().isoformat()}.txt"
+    out = protean.settings.home / "outbox" / f"brief-{datetime.now(UTC).date().isoformat()}.txt"
     out.write_text(result.reply + "\n")
     console.print(f"[dim]saved to {out}[/dim]")
 

@@ -31,7 +31,10 @@ def make_tool(conn: sqlite3.Connection) -> Tool:
         input_schema={
             "type": "object",
             "properties": {
-                "subject": {"type": "string", "description": "Who/what this is about, e.g. 'alex' or 'acme-project'"},
+                "subject": {
+                    "type": "string",
+                    "description": "Who/what this is about, e.g. 'alex' or 'acme-project'",
+                },
                 "content": {"type": "string", "description": "The fact, one sentence"},
             },
             "required": ["subject", "content"],

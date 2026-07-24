@@ -33,7 +33,9 @@ class Settings:
     home: Path = field(default_factory=lambda: Path(os.getenv("PROTEAN_HOME", ".protean")))
 
     # --- Loop guardrails
-    max_iterations: int = field(default_factory=lambda: int(os.getenv("PROTEAN_MAX_ITERATIONS", "10")))
+    max_iterations: int = field(
+        default_factory=lambda: int(os.getenv("PROTEAN_MAX_ITERATIONS", "10"))
+    )
     # Headroom matters for REASONING models (kimi-k3, gpt-5.x, gemini-*-pro):
     # they spend output tokens thinking before the answer, so a low cap makes
     # them hit stop_reason=max_tokens mid-thought and return an EMPTY reply
@@ -45,14 +47,22 @@ class Settings:
     # distilled into facts by consolidation, and pulled back by the retrieval
     # gate when relevant. Without this cap a long thread (esp. the always-on
     # Telegram session) resends its whole history every turn until it explodes.
-    history_turns: int = field(default_factory=lambda: int(os.getenv("PROTEAN_HISTORY_TURNS", "12")))
+    history_turns: int = field(
+        default_factory=lambda: int(os.getenv("PROTEAN_HISTORY_TURNS", "12"))
+    )
 
     # --- Memory
     # Consolidate (distill chats into durable facts) only after N new exchanges.
-    consolidate_every: int = field(default_factory=lambda: int(os.getenv("PROTEAN_CONSOLIDATE_EVERY", "6")))
-    retrieval_top_k: int = field(default_factory=lambda: int(os.getenv("PROTEAN_RETRIEVAL_TOP_K", "4")))
+    consolidate_every: int = field(
+        default_factory=lambda: int(os.getenv("PROTEAN_CONSOLIDATE_EVERY", "6"))
+    )
+    retrieval_top_k: int = field(
+        default_factory=lambda: int(os.getenv("PROTEAN_RETRIEVAL_TOP_K", "4"))
+    )
     # 'sqlite' (default, zero setup) or 'supabase' (pgvector upgrade path).
-    semantic_store: str = field(default_factory=lambda: os.getenv("PROTEAN_SEMANTIC_STORE", "sqlite"))
+    semantic_store: str = field(
+        default_factory=lambda: os.getenv("PROTEAN_SEMANTIC_STORE", "sqlite")
+    )
 
     # --- Tools
     # Sync created events into Apple Calendar (a dedicated "Protean" calendar)
@@ -76,9 +86,7 @@ class Settings:
     telegram_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
 
     # --- Tracing (JSONL always; OTel exports if an endpoint is set)
-    otel_endpoint: str = field(
-        default_factory=lambda: os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-    )
+    otel_endpoint: str = field(default_factory=lambda: os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", ""))
 
     def ensure_home(self) -> Path:
         self.home.mkdir(parents=True, exist_ok=True)

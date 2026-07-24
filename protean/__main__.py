@@ -1,11 +1,11 @@
 """Entrypoints — installed as the `protean-agent` command (and `python -m protean`):
 
-  protean-agent                       chat in the terminal (default)
-  protean-agent dashboard             the browser cockpit → localhost:7777 (+ Telegram if configured)
-  protean-agent voice                 talk to it (needs the [voice] extra)
-  protean-agent telegram              phone → laptop (needs TELEGRAM_BOT_TOKEN)
-  protean-agent brief                 morning briefing (calendar + mail + memory)
-  protean-agent skill install <url>   install a community skill
+protean-agent                       chat in the terminal (default)
+protean-agent dashboard             the browser cockpit → localhost:7777 (+ Telegram if configured)
+protean-agent voice                 talk to it (needs the [voice] extra)
+protean-agent telegram              phone → laptop (needs TELEGRAM_BOT_TOKEN)
+protean-agent brief                 morning briefing (calendar + mail + memory)
+protean-agent skill install <url>   install a community skill
 """
 
 from __future__ import annotations

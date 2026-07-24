@@ -69,3 +69,9 @@ packages = ["protean"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+# Tool, provider, and gateway boundaries intentionally turn unknown runtime
+# failures into user-facing results instead of crashing an agent turn. Best-
+# effort cleanup and telemetry must likewise never block the primary workflow.
+ignore = ["BLE001", "S110"]

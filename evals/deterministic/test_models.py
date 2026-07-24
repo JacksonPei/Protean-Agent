@@ -13,8 +13,9 @@ def test_xai_grok_provider_uses_expected_key_endpoint_and_models(monkeypatch, tm
 
     monkeypatch.setenv("XAI_API_KEY", "test-xai-key")
     monkeypatch.setattr(models, "OpenAICompatClient", StubOpenAICompatClient)
-    settings = Settings(provider="xai", api_key="", base_url=None, model="",
-                        small_model="", home=tmp_path)
+    settings = Settings(
+        provider="xai", api_key="", base_url=None, model="", small_model="", home=tmp_path
+    )
 
     client = models.get_client(settings)
 
@@ -29,6 +30,7 @@ def test_openai_default_is_tool_capable(tmp_path):
     variants (luna/sol/terra) can't use function tools on /v1/chat/completions
     (they 400). The default must be a NON-reasoning, tool-capable chat model."""
     from protean.loop.models import PROVIDERS
+
     assert PROVIDERS["openai"].model == "gpt-5.3-chat-latest"
     assert PROVIDERS["openai"].default_pair() == ["gpt-5.3-chat-latest", "gpt-4.1-mini"]
 
@@ -40,22 +42,31 @@ def test_gemini_thought_signature_round_trips():
     (_to_openai). Verified end-to-end without a network call."""
     from protean.loop.models import OpenAICompatClient
 
-    client = OpenAICompatClient.__new__(OpenAICompatClient)   # skip __init__ (no network)
+    client = OpenAICompatClient.__new__(OpenAICompatClient)  # skip __init__ (no network)
     sig = {"google": {"thought_signature": "ABC123"}}
-    toolcall = SimpleNamespace(id="t1", extra_content=sig,
-                               function=SimpleNamespace(name="create_event", arguments='{"title":"x"}'))
+    toolcall = SimpleNamespace(
+        id="t1",
+        extra_content=sig,
+        function=SimpleNamespace(name="create_event", arguments='{"title":"x"}'),
+    )
     resp = SimpleNamespace(
         choices=[SimpleNamespace(message=SimpleNamespace(content=None, tool_calls=[toolcall]))],
-        usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1))
+        usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
+    )
     client._call = lambda kwargs, **extra: resp
 
-    parsed = client._create(model="gemini-3.5-flash", messages=[{"role": "user", "content": "hi"}], max_tokens=10)
+    parsed = client._create(
+        model="gemini-3.5-flash", messages=[{"role": "user", "content": "hi"}], max_tokens=10
+    )
     block = next(b for b in parsed.content if b.type == "tool_use")
-    assert block.extra == sig                                  # captured on parse
+    assert block.extra == sig  # captured on parse
 
-    kwargs = client._to_openai(model="gemini-3.5-flash", max_tokens=10,
-                               messages=[{"role": "assistant", "content": parsed.content}])
-    assert kwargs["messages"][0]["tool_calls"][0]["extra_content"] == sig   # echoed back
+    kwargs = client._to_openai(
+        model="gemini-3.5-flash",
+        max_tokens=10,
+        messages=[{"role": "assistant", "content": parsed.content}],
+    )
+    assert kwargs["messages"][0]["tool_calls"][0]["extra_content"] == sig  # echoed back
 
 
 def test_deepseek_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_path):
@@ -110,9 +121,7 @@ def test_yunwu_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_p
     assert captured["base_url"] == "https://yunwu.ai/v1"
     assert settings.model == "deepseek-v4-pro"
     assert settings.small_model == "deepseek-v4-flash"
-    assert models.PROVIDERS["yunwu"].default_pair() == [
-        "deepseek-v4-pro", "deepseek-v4-flash"
-    ]
+    assert models.PROVIDERS["yunwu"].default_pair() == ["deepseek-v4-pro", "deepseek-v4-flash"]
 
 
 def test_minimax_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_path):

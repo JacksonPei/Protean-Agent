@@ -39,8 +39,13 @@ class Protean:
         if self.mcp_bridge is not None:
             self.mcp_bridge.close()
 
-    def respond(self, user_message: str, observer: Observer | None = None,
-                source: str = "cli", stream: bool = False) -> LoopResult:
+    def respond(
+        self,
+        user_message: str,
+        observer: Observer | None = None,
+        source: str = "cli",
+        stream: bool = False,
+    ) -> LoopResult:
         """One full turn: assemble working memory → run the loop → persist.
         `source` tags which gateway the message arrived through (cli / voice /
         telegram / dashboard), so the unified chat can show its origin.
@@ -49,11 +54,13 @@ class Protean:
         # capture the gate decision as it flows by, so we can persist it with
         # the turn (the reopened-thread telemetry the dashboard shows live)
         import time
+
         captured: dict = {}
 
         def _capture(kind, ev):
             if kind == "gate":
                 captured["gate"] = {"decision": ev.get("decision"), "reason": ev.get("reason")}
+
         notify = compose(observer, self.tracer.event, _capture)
         t0 = time.perf_counter()
 
@@ -80,24 +87,30 @@ class Protean:
 
             def _status(out: str) -> str:
                 low = (out or "").lower()
-                return "error" if ("failed" in low or "timed out" in low
-                                   or low.startswith("error")) else "ok"
+                return (
+                    "error"
+                    if ("failed" in low or "timed out" in low or low.startswith("error"))
+                    else "ok"
+                )
+
             meta = {
                 "gate": captured.get("gate"),
                 "iterations": result.iterations,
                 "latency_ms": int((time.perf_counter() - t0) * 1000),
-                "tools": [{"tool": c["tool"], "status": _status(c["output"])}
-                          for c in result.tool_calls],
+                "tools": [
+                    {"tool": c["tool"], "status": _status(c["output"])} for c in result.tool_calls
+                ],
                 # which brain answered this turn — so a reopened thread (or a
                 # thread you switched models mid-way) shows it per card.
                 "model": self.settings.model,
                 "provider": self.settings.provider,
             }
-            self.session.add_exchange(user_message, result.reply, tool_calls=result.tool_calls,
-                                      source=source, meta=meta)
+            self.session.add_exchange(
+                user_message, result.reply, tool_calls=result.tool_calls, source=source, meta=meta
+            )
             if self.memory is not None:
                 self.memory.maybe_consolidate(notify=notify)
-                self.memory.export_markdown()   # keep MEMORY.md in sync
+                self.memory.export_markdown()  # keep MEMORY.md in sync
 
         self.tracer.end_turn(result.reply, result.iterations)
         return result

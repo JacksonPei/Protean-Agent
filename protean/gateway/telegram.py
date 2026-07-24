@@ -27,7 +27,7 @@ def _build_app(token: str, allowed: str):
     from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
     protean = Protean()
-    protean.session.session_id = "telegram"   # its own conversation thread in the inbox
+    protean.session.session_id = "telegram"  # its own conversation thread in the inbox
 
     async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if allowed and str(update.effective_user.id) != allowed:
@@ -72,8 +72,10 @@ def start_in_background() -> bool:
     try:
         import telegram  # noqa: F401
     except ImportError:
-        print("(telegram) TELEGRAM_BOT_TOKEN is set but the extra isn't installed — "
-              "pip install 'protean-agent[telegram]'")
+        print(
+            "(telegram) TELEGRAM_BOT_TOKEN is set but the extra isn't installed — "
+            "pip install 'protean-agent[telegram]'"
+        )
         return False
 
     import asyncio
@@ -93,8 +95,10 @@ def start_in_background() -> bool:
 
         if isinstance(exc, Conflict) and not warned["conflict"]:
             warned["conflict"] = True
-            print("(telegram) another instance is already running this bot — the dashboard's "
-                  "Telegram stays idle. Stop the other `protean telegram` and restart to use it here.")
+            print(
+                "(telegram) another instance is already running this bot — the dashboard's "
+                "Telegram stays idle. Stop the other `protean telegram` and restart to use it here."
+            )
 
     def run() -> None:
         # keep PTB's own error logging out of the dashboard terminal; we report
@@ -111,7 +115,7 @@ def start_in_background() -> bool:
             loop.run_until_complete(app.start())
             loop.run_until_complete(app.updater.start_polling(error_callback=on_poll_error))
             loop.run_forever()
-        except Exception as exc:  # noqa: BLE001 — isolate the dashboard from bot errors
+        except Exception as exc:
             print(f"(telegram) background poller stopped: {exc}")
 
     threading.Thread(target=run, daemon=True, name="telegram-poll").start()

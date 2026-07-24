@@ -27,14 +27,18 @@ _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 
 
 def _tavily(query: str, key: str, max_results: int) -> list[tuple[str, str, str]]:
-    body = json.dumps({"api_key": key, "query": query, "max_results": max_results,
-                       "include_answer": False}).encode()
-    req = urllib.request.Request("https://api.tavily.com/search", data=body,
-                                 headers={"Content-Type": "application/json"})
+    body = json.dumps(
+        {"api_key": key, "query": query, "max_results": max_results, "include_answer": False}
+    ).encode()
+    req = urllib.request.Request(
+        "https://api.tavily.com/search", data=body, headers={"Content-Type": "application/json"}
+    )
     with urllib.request.urlopen(req, timeout=20) as resp:
         data = json.loads(resp.read())
-    return [(r.get("title", ""), (r.get("content", "") or "")[:400], r.get("url", ""))
-            for r in data.get("results", [])]
+    return [
+        (r.get("title", ""), (r.get("content", "") or "")[:400], r.get("url", ""))
+        for r in data.get("results", [])
+    ]
 
 
 def _strip(text: str) -> str:
@@ -69,10 +73,12 @@ def make_tool() -> Tool:
                 return f"Web search failed ({exc}). Answer from what you know, or ask the user."
         if not results:
             if not key:
-                return ("No results — DuckDuckGo's free endpoint often blocks automated "
-                        "requests. For reliable search set a free TAVILY_API_KEY in .env "
-                        "(https://tavily.com); see .env.example. Meanwhile, tell the user "
-                        "you couldn't search and ask them to add the key.")
+                return (
+                    "No results — DuckDuckGo's free endpoint often blocks automated "
+                    "requests. For reliable search set a free TAVILY_API_KEY in .env "
+                    "(https://tavily.com); see .env.example. Meanwhile, tell the user "
+                    "you couldn't search and ask them to add the key."
+                )
             return "No results found. Try a more specific query."
         engine = "Tavily" if key else "DuckDuckGo"
         lines = [f"Web results for '{query}' (via {engine}):"]

@@ -95,7 +95,7 @@ end tell'''
     )
     try:
         result = subprocess.run(
-            ["osascript", "-e", script], capture_output=True, text=True, timeout=30
+            ["osascript", "-e", script], capture_output=True, text=True, timeout=30, check=False
         )
     except subprocess.TimeoutExpired:
         return (
@@ -117,15 +117,20 @@ end tell'''
 
 
 def make_tool(conn: sqlite3.Connection, home: Path, apple_calendar: bool = False) -> Tool:
-    def create_event(title: str = "", start: str = "", end: str = "", attendees: str = "", notes: str = "") -> str:
+    def create_event(
+        title: str = "", start: str = "", end: str = "", attendees: str = "", notes: str = ""
+    ) -> str:
         # Defensive: models sometimes emit an empty/partial tool call. Return a
         # helpful message the model can recover from, not a raw Python TypeError.
         if not title or not start:
-            return ("create_event needs at least a title and a start time "
-                    "(ISO 8601, e.g. 2026-07-14T09:00). Please call it again with both.")
+            return (
+                "create_event needs at least a title and a start time "
+                "(ISO 8601, e.g. 2026-07-14T09:00). Please call it again with both."
+            )
         if not end:
             # default: one hour
             from datetime import timedelta
+
             end = (datetime.fromisoformat(start) + timedelta(hours=1)).isoformat(timespec="minutes")
 
         # idempotence guard: same title+start = same event. A confused model
@@ -169,8 +174,14 @@ def make_tool(conn: sqlite3.Connection, home: Path, apple_calendar: bool = False
             "type": "object",
             "properties": {
                 "title": {"type": "string", "description": "Short event title"},
-                "start": {"type": "string", "description": "Start time, ISO 8601, e.g. 2026-07-14T09:00"},
-                "end": {"type": "string", "description": "End time, ISO 8601. Defaults to start + 1h."},
+                "start": {
+                    "type": "string",
+                    "description": "Start time, ISO 8601, e.g. 2026-07-14T09:00",
+                },
+                "end": {
+                    "type": "string",
+                    "description": "End time, ISO 8601. Defaults to start + 1h.",
+                },
                 "attendees": {"type": "string", "description": "Comma-separated names/emails"},
                 "notes": {"type": "string", "description": "Optional context for the event"},
             },
@@ -183,15 +194,16 @@ def make_tool(conn: sqlite3.Connection, home: Path, apple_calendar: bool = False
 def make_list_tool(conn: sqlite3.Connection) -> Tool:
     """list_events — the read side of the calendar. create_event writes; without
     this the agent can only book, never answer "what's on my calendar?"."""
+
     def list_events(start: str = "", end: str = "", limit: int = 20) -> str:
         query = 'SELECT title, start, "end", attendees FROM calendar_events'
         clauses, params = [], []
         if start:
             clauses.append("start >= ?")
-            params.append(start[:10])                 # inclusive from the start of that day
+            params.append(start[:10])  # inclusive from the start of that day
         if end:
             clauses.append("start <= ?")
-            params.append(end[:10] + "T23:59")        # inclusive through the end of that day
+            params.append(end[:10] + "T23:59")  # inclusive through the end of that day
         if clauses:
             query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY start LIMIT ?"
@@ -218,8 +230,14 @@ def make_list_tool(conn: sqlite3.Connection) -> Tool:
         input_schema={
             "type": "object",
             "properties": {
-                "start": {"type": "string", "description": "earliest date to include, ISO (e.g. 2026-07-10)"},
-                "end": {"type": "string", "description": "latest date to include, ISO (e.g. 2026-07-10)"},
+                "start": {
+                    "type": "string",
+                    "description": "earliest date to include, ISO (e.g. 2026-07-10)",
+                },
+                "end": {
+                    "type": "string",
+                    "description": "latest date to include, ISO (e.g. 2026-07-10)",
+                },
                 "limit": {"type": "integer", "description": "max events to return (default 20)"},
             },
             "required": [],

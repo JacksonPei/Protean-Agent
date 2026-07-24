@@ -32,7 +32,14 @@ DATASET = [
 def test_create_event_writes_db_and_ics(tmp_path):
     gate = response([text_block('{"retrieve": false, "query": "", "reason": "test"}')])
     turn = [
-        response([tool_block("create_event", {"title": "Coffee with Alex", "start": "2026-07-14T09:00"})], "tool_use"),
+        response(
+            [
+                tool_block(
+                    "create_event", {"title": "Coffee with Alex", "start": "2026-07-14T09:00"}
+                )
+            ],
+            "tool_use",
+        ),
         response([text_block("Booked!")]),
     ]
     app = make_protean(tmp_path / "home", client=ScriptedClient([gate] + turn))
@@ -51,8 +58,13 @@ def test_create_event_is_idempotent(tmp_path):
     gate = response([text_block('{"retrieve": false, "query": "", "reason": "test"}')])
     args = {"title": "Swim with Sergey", "start": "2026-07-11T17:00"}
     script = [gate] + [
-        response([tool_block("create_event", args, "tu_1"),
-                  tool_block("create_event", {**args, "start": "2026-07-11T17:00:00"}, "tu_2")], "tool_use"),
+        response(
+            [
+                tool_block("create_event", args, "tu_1"),
+                tool_block("create_event", {**args, "start": "2026-07-11T17:00:00"}, "tu_2"),
+            ],
+            "tool_use",
+        ),
         response([text_block("Booked once.")]),
     ]
     app = make_protean(tmp_path / "home", client=ScriptedClient(script))
@@ -70,7 +82,9 @@ def test_history_records_tool_use(tmp_path):
     [tools used: ...] line so the model knows it already acted."""
     gate = response([text_block('{"retrieve": false, "query": "", "reason": "test"}')])
     script = [gate] + [
-        response([tool_block("create_event", {"title": "X", "start": "2026-07-14T09:00"})], "tool_use"),
+        response(
+            [tool_block("create_event", {"title": "X", "start": "2026-07-14T09:00"})], "tool_use"
+        ),
         response([text_block("Done.")]),
     ]
     app = make_protean(tmp_path / "home", client=ScriptedClient(script))

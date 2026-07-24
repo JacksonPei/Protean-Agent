@@ -46,8 +46,9 @@ def test_missing_key_exits_with_the_key_name(name, monkeypatch):
 
 
 def test_unknown_provider_names_the_choices():
-    settings = Settings(provider="not-a-provider", model="", small_model="",
-                        api_key="", base_url=None)
+    settings = Settings(
+        provider="not-a-provider", model="", small_model="", api_key="", base_url=None
+    )
     with pytest.raises(SystemExit, match="openrouter"):
         get_client(settings)
 
@@ -59,9 +60,14 @@ def test_dashboard_pricing_covers_every_provider(name):
     assert name in PRICING
 
 
-@pytest.mark.parametrize("name", [n for n, p in PROVIDERS.items()
-                                  if p.catalog_url is None
-                                  and (p.kind == "anthropic" or not p.base_url)])
+@pytest.mark.parametrize(
+    "name",
+    [
+        n
+        for n, p in PROVIDERS.items()
+        if p.catalog_url is None and (p.kind == "anthropic" or not p.base_url)
+    ],
+)
 def test_model_listing_falls_back_without_a_catalog(name, monkeypatch):
     """Providers with no listable catalog still give the picker their defaults
     (and never make a network call to get them)."""
@@ -126,9 +132,11 @@ def test_catalog_url_is_used_with_both_auth_styles(monkeypatch):
     def fake_urlopen(req, timeout=10):
         captured["url"] = req.full_url
         captured["headers"] = {k.lower(): v for k, v in req.header_items()}
-        body = io.BytesIO(json.dumps(
-            {"data": [{"id": "kimi-k3"}, {"id": "kimi-k2.7"}, {"id": "kimi-k1.5"}]}
-        ).encode())
+        body = io.BytesIO(
+            json.dumps(
+                {"data": [{"id": "kimi-k3"}, {"id": "kimi-k2.7"}, {"id": "kimi-k1.5"}]}
+            ).encode()
+        )
         body.__enter__ = lambda *a: body
         body.__exit__ = lambda *a: None
         return body
@@ -166,4 +174,4 @@ def test_price_for_layers_model_over_provider():
     assert price_for("anthropic", "claude-opus-4-8") == (5.0, 25.0)
     fable_in, fable_out = price_for("anthropic", "claude-fable-5")
     opus_in, opus_out = price_for("anthropic", "claude-opus-4-8")
-    assert fable_in > opus_in and fable_out > opus_out   # fable is never cheaper
+    assert fable_in > opus_in and fable_out > opus_out  # fable is never cheaper

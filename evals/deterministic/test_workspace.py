@@ -6,25 +6,25 @@ REAL auto-run (a tiny script we control), the manifest, and the disable switch."
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from protean.tools import workspace as ws
 
 
 def test_run_folder_is_dated_and_named(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path))
-    when = datetime(2026, 7, 19, 12, 48, 31)
+    when = datetime(2026, 7, 19, 12, 48, 31, tzinfo=UTC)
     folder = ws.new_run_folder("kimi-k3", "build me a snake game", now=when)
-    assert folder.parent.name == "2026-07-19"          # dated dir
+    assert folder.parent.name == "2026-07-19"  # dated dir
     assert folder.name == "124831-kimi-k3-build-me-a-snake"  # time-model-slug
     assert folder.is_dir()
 
 
 def test_autorun_runs_the_entry_and_captures_output(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path))
-    folder = ws.new_run_folder("m", "print hello", now=datetime(2026, 7, 19, 1, 2, 3))
+    folder = ws.new_run_folder("m", "print hello", now=datetime(2026, 7, 19, 1, 2, 3, tzinfo=UTC))
     (folder / "main.py").write_text("print('hello from the script')\n")
-    entry, code, out, secs = ws.autorun(folder)
+    entry, code, out, _secs = ws.autorun(folder)
     assert entry == "main.py" and code == 0
     assert "hello from the script" in out
     assert (folder / "run.log").exists()
@@ -32,31 +32,33 @@ def test_autorun_runs_the_entry_and_captures_output(tmp_path, monkeypatch):
 
 def test_autorun_picks_main_over_a_helper(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path))
-    folder = ws.new_run_folder("m", "t", now=datetime(2026, 7, 19, 1, 2, 4))
+    folder = ws.new_run_folder("m", "t", now=datetime(2026, 7, 19, 1, 2, 4, tzinfo=UTC))
     (folder / "helper.py").write_text("X = 1\n")
     (folder / "main.py").write_text("print('main ran')\n")
-    entry, code, out, _ = ws.autorun(folder)
+    entry, _code, out, _ = ws.autorun(folder)
     assert entry == "main.py" and "main ran" in out
 
 
 def test_autorun_disabled_by_env(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path))
     monkeypatch.setenv("PROTEAN_DELEGATE_AUTORUN", "0")
-    folder = ws.new_run_folder("m", "t", now=datetime(2026, 7, 19, 1, 2, 5))
+    folder = ws.new_run_folder("m", "t", now=datetime(2026, 7, 19, 1, 2, 5, tzinfo=UTC))
     (folder / "main.py").write_text("print('hi')\n")
     assert ws.autorun(folder) is None
 
 
 def test_autorun_none_when_nothing_runnable(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path))
-    folder = ws.new_run_folder("m", "t", now=datetime(2026, 7, 19, 1, 2, 6))
+    folder = ws.new_run_folder("m", "t", now=datetime(2026, 7, 19, 1, 2, 6, tzinfo=UTC))
     (folder / "notes.txt").write_text("no python here\n")
     assert ws.autorun(folder) is None
 
 
 def test_manifest_documents_the_run(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_WORKSPACE", str(tmp_path))
-    folder = ws.new_run_folder("kimi-k3", "make a game", now=datetime(2026, 7, 19, 1, 2, 7))
+    folder = ws.new_run_folder(
+        "kimi-k3", "make a game", now=datetime(2026, 7, 19, 1, 2, 7, tzinfo=UTC)
+    )
     (folder / "game.py").write_text("print('ok')\n")
     files = ws.created_files(folder)
     run = ws.autorun(folder)

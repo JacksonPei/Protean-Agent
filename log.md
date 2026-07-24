@@ -1,5 +1,11 @@
 # Change Log
 
+## 2026-07-24 - Repository-wide Ruff CI cleanup
+
+- Applied Ruff's safe formatting and modernization fixes across application code, scripts, and deterministic evaluations.
+- Made runtime timestamps explicitly UTC, declared intentional non-raising subprocess calls, and documented agent-boundary exception handling.
+- Restored the repository-wide Ruff check required by GitHub Actions.
+
 ## 2026-07-24 - Dashboard Settings model and key controls
 
 - Reformatted the active LLM summary above **Your models** into separate Provider, Loop LLM, and Gate & summarizer lines, with a clearer explanation of the two model roles.

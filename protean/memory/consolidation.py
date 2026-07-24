@@ -12,7 +12,7 @@ A cheap model reads the unconsolidated chat log and produces:
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import UTC, datetime
 
 import anthropic
 
@@ -65,7 +65,7 @@ def consolidate_if_due(
         if fact.get("subject") and fact.get("content"):
             facts.add(fact["subject"], fact["content"], source="consolidation")
     if distilled.get("episode"):
-        episodes.add(distilled["episode"], happened_at=date.today().isoformat())
+        episodes.add(distilled["episode"], happened_at=datetime.now(UTC).date().isoformat())
 
     conn.execute(
         f"UPDATE chat_log SET consolidated = 1 WHERE id IN ({','.join('?' * len(rows))})",

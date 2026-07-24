@@ -47,7 +47,7 @@ def test_skill_loader_reads_utf8_when_platform_default_cannot(tmp_path, monkeypa
     def reject_implicit_encoding(path, encoding=None, *args, **kwargs):
         if encoding is None:
             raise UnicodeDecodeError("gbk", b"\x94", 0, 1, "illegal multibyte sequence")
-        return original_read_text(path, encoding=encoding, *args, **kwargs)
+        return original_read_text(path, *args, encoding=encoding, **kwargs)
 
     monkeypatch.setattr(Path, "read_text", reject_implicit_encoding)
 
@@ -69,15 +69,13 @@ def test_agent_created_skill_is_written_as_utf8(tmp_path, require_explicit_text_
     assert_utf8_skill(home / "skills" / "chinese-report" / "SKILL.md", "chinese-report")
 
 
-def test_installed_skill_is_written_as_utf8(
-    tmp_path, monkeypatch, require_explicit_text_encoding
-):
+def test_installed_skill_is_written_as_utf8(tmp_path, monkeypatch, require_explicit_text_encoding):
     home = tmp_path / "home"
-    source = (
-        f"---\nname: installed-report\ndescription: {DESCRIPTION}\n---\n\n{BODY}\n"
-    ).encode("utf-8")
+    source = (f"---\nname: installed-report\ndescription: {DESCRIPTION}\n---\n\n{BODY}\n").encode()
     monkeypatch.setenv("PROTEAN_HOME", str(home))
-    monkeypatch.setattr(installer.urllib.request, "urlopen", lambda *args, **kwargs: BytesIO(source))
+    monkeypatch.setattr(
+        installer.urllib.request, "urlopen", lambda *args, **kwargs: BytesIO(source)
+    )
 
     installer.install("https://example.com/SKILL.md")
 
