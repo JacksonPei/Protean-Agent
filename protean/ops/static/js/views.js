@@ -258,19 +258,29 @@ const VIEWS = {
       ${p.key_set ? `<span class="srcpill" style="background:var(--good-soft);color:var(--good)">set ····${esc(p.key_last4)}</span>`
                    : `<span class="srcpill apple">not set</span>`}</span>
       <input type="password" data-key="${esc(p.key_env)}" placeholder="${p.key_set ? "key on file — blank keeps it" : "paste key"}"></label>`).join("");
-    let h = `<div class="card">Using Provider: <b>${esc(st.provider)}</b><br>Loop LLM: <code>${esc(st.model)}</code><br>Gate &amp; summarizer: <code>${esc(st.small_model)}</code><div class="meta" style="margin:8px 0 0">⚠️:&nbsp;&nbsp;the loop llm gives you the answers; the small gate llm decides memory retrieval and distills chats.</div></div>`;
+    let h = `<section class="runtime-hero">
+      <div class="runtime-hero-head"><div><span class="eyebrow">Active agent configuration</span><h2>What is powering your next reply</h2></div><span class="runtime-live"><i></i>Live</span></div>
+      <div class="runtime-grid">
+        <div class="runtime-item provider"><span>Using Provider</span><b>${esc(st.provider)}</b></div>
+        <div class="runtime-item loop"><span>Loop LLM</span><code>${esc(st.model)}</code></div>
+        <div class="runtime-item gate"><span>Gate &amp; summarizer</span><code>${esc(st.small_model)}</code></div>
+      </div>
+      <div class="runtime-explainer"><span>⚠️: the loop llm gives you the answers;</span><span>the small gate llm decides memory retrieval and distills chats.</span></div>
+    </section>`;
     h += yourModelsCard(st);
-    h += `<h2>Provider &amp; keys</h2><div class="card">
-      <div class="settings-note">The active runtime configuration. Choose the Provider, Loop LLM, Gate LLM, and its API key here.</div>
-      <label class="fld">Provider
+    h += `<h2>Provider &amp; keys</h2><div class="card provider-settings">
+      <div class="settings-note"><span class="eyebrow">Runtime controls</span><strong>Choose how the Agent runs.</strong> Provider and Loop LLM shape the answer; the Gate model keeps memory retrieval lean.</div>
+      <div class="settings-config">
+      <label class="fld config-field provider-field"><span class="config-label"><i>1</i>Provider <small>Where models and credentials come from</small></span>
         <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
       ${st.base_url?`<div class="meta" style="margin:4px 0 8px">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list below comes from it.</div>`:""}
-      <label class="fld">Model (runs the loop; needs tool calling)
+      <label class="fld config-field loop-field"><span class="config-label"><i>2</i>Model <small>Runs the loop and needs tool calling</small></span>
         <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
-      <label class="fld">Gate / summary model (the small model that decides whether a message needs memory, and distills chats into facts; pick something cheap and terse)
+      <label class="fld config-field gate-field"><span class="config-label"><i>3</i>Gate / summary model <small>Decides memory needs and distills chats; pick something cheap and terse</small></span>
         <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
       <div class="meta" id="model-list-msg" style="margin:4px 0 8px"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
-      <div class="api-keys"><div class="field-title">API keys</div>
+      </div>
+      <div class="api-keys config-field keys-field"><div class="field-title"><span><i>4</i>API keys</span><small>Credentials for the selected provider</small></div>
       ${providerKeys}
       <div class="meta key-note">⚠️: Keys stay in your local <code>.env</code> — never sent back to this page (only a set/not-set status and the last 4 digits). Leave a field blank to keep the current key.</div>
       </div>

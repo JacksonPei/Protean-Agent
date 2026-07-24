@@ -1,5 +1,12 @@
 # Change Log
 
+## 2026-07-24 - Dashboard visual hierarchy and active-model status
+
+- Refreshed the Dashboard with a more energetic, DeepEval-inspired color system: an indigo navigation rail, softly tinted workspace, gradient primary actions, and restrained live-state motion.
+- Rebuilt the Settings active-model summary as a prominent live configuration card that separately highlights the Provider, Loop LLM, and Gate & summarizer model.
+- Split **Provider & keys** into clearly differentiated Provider, Loop, Gate, and API-key role cards, with distinct accents and concise purpose text for each setting.
+- Kept the selected-provider credential warning below its API-key field, now visually separated from runtime model controls.
+
 ## 2026-07-24 - Dashboard settings clarity and visual simplification
 
 - Removed the duplicate advanced Model catalog from Settings; the Provider-specific Loop and Gate selectors are now the sole active-model controls.
