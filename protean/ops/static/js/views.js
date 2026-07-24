@@ -271,13 +271,13 @@ const VIEWS = {
     h += `<h2>Provider &amp; keys</h2><div class="card provider-settings">
       <div class="settings-note"><span class="eyebrow">Runtime controls</span><strong>Choose how the Agent runs.</strong> Provider and Loop LLM shape the answer; the Gate model keeps memory retrieval lean.</div>
       <div class="settings-config">
-      <label class="fld config-field provider-field"><span class="config-label"><i>1</i>Provider <small>Where models and credentials come from</small></span>
-        <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+      <label class="fld config-field provider-field"><span class="config-label"><i>1</i>Provider</span>
+        <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select><small class="config-help">Where models and credentials come from</small></label>
       ${st.base_url?`<div class="meta" style="margin:4px 0 8px">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list below comes from it.</div>`:""}
-      <label class="fld config-field loop-field"><span class="config-label"><i>2</i>Model <small>Runs the loop and needs tool calling</small></span>
-        <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
-      <label class="fld config-field gate-field"><span class="config-label"><i>3</i>Gate / summary model <small>Decides memory needs and distills chats; pick something cheap and terse</small></span>
-        <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
+      <label class="fld config-field loop-field"><span class="config-label"><i>2</i>Model</span>
+        <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select><small class="config-help">Runs the loop and needs tool calling</small></label>
+      <label class="fld config-field gate-field"><span class="config-label"><i>3</i>Gate / summary model</span>
+        <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select><small class="config-help">Decides memory needs and distills chats; pick something cheap and terse</small></label>
       <div class="meta" id="model-list-msg" style="margin:4px 0 8px"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
       </div>
       <div class="api-keys config-field keys-field"><div class="field-title"><span><i>4</i>API keys</span><small>Credentials for the selected provider</small></div>

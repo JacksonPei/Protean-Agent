@@ -566,3 +566,8 @@ main::-webkit-scrollbar-thumb,#dock .chatlog::-webkit-scrollbar-thumb{background
 main:hover::-webkit-scrollbar-thumb,main:focus-within::-webkit-scrollbar-thumb,#dock .chatlog:hover::-webkit-scrollbar-thumb,#dock .chatlog:focus-within::-webkit-scrollbar-thumb{background-color:rgba(18,18,18,.28)}
 main::-webkit-scrollbar-thumb:hover,#dock .chatlog::-webkit-scrollbar-thumb:hover{background-color:rgba(18,18,18,.48)}
 #dock-resizer{position:relative;width:6px;background:transparent}#dock-resizer::after{content:"";position:absolute;top:50%;left:2px;width:2px;height:44px;transform:translateY(-50%);border-radius:99px;background:#121212;opacity:0;transition:opacity .16s ease}#dock-resizer:hover::after,body.resizing #dock-resizer::after{opacity:.28}
+
+/* Keep the runtime explainer as one statement, and place each control's
+   supporting detail after its choice rather than inside its heading. */
+.runtime-explainer,.runtime-explainer span,.runtime-explainer span:first-child{color:var(--signal)}
+.config-help{display:block;margin-top:7px;color:#666;font-size:10.5px;font-weight:500;line-height:1.35}
