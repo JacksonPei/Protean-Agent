@@ -61,6 +61,21 @@ state in `.protean/`:
 The core supports Anthropic directly and OpenAI-compatible providers through one adapter.
 Telegram, voice, Apple integrations, tracing, MCP, and Supabase are opt-in extras.
 
+### Yunwu (DeepSeek)
+
+Yunwu is available as the `yunwu` OpenAI-compatible provider. Add your key to
+`.env` and select it with `PROTEAN_PROVIDER=yunwu`; its default agent and
+lightweight models are `deepseek-v4-pro` and `deepseek-v4-flash`, respectively.
+
+```dotenv
+PROTEAN_PROVIDER=yunwu
+YUNWU_API_KEY=your-yunwu-api-key
+```
+
+The built-in endpoint is `https://yunwu.ai/v1`. You can override either model
+with `PROTEAN_MODEL` or `PROTEAN_SMALL_MODEL` if your Yunwu account exposes a
+different DeepSeek model.
+
 ## Development
 
 ```bash

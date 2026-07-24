@@ -85,6 +85,36 @@ def test_deepseek_provider_uses_expected_key_endpoint_and_models(monkeypatch, tm
     assert settings.small_model == "deepseek-v4-pro"
 
 
+def test_yunwu_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_path):
+    captured = {}
+
+    class StubOpenAICompatClient:
+        def __init__(self, *, api_key, base_url, timeout):
+            captured.update(api_key=api_key, base_url=base_url, timeout=timeout)
+
+    monkeypatch.setenv("YUNWU_API_KEY", "test-yunwu-key")
+    monkeypatch.setattr(models, "OpenAICompatClient", StubOpenAICompatClient)
+    settings = Settings(
+        provider="yunwu",
+        api_key="",
+        base_url=None,
+        model="",
+        small_model="",
+        home=tmp_path,
+    )
+
+    client = models.get_client(settings)
+
+    assert isinstance(client, StubOpenAICompatClient)
+    assert captured["api_key"] == "test-yunwu-key"
+    assert captured["base_url"] == "https://yunwu.ai/v1"
+    assert settings.model == "deepseek-v4-pro"
+    assert settings.small_model == "deepseek-v4-flash"
+    assert models.PROVIDERS["yunwu"].default_pair() == [
+        "deepseek-v4-pro", "deepseek-v4-flash"
+    ]
+
+
 def test_minimax_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_path):
     captured = {}
 
