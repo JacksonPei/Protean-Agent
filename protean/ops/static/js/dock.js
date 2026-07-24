@@ -88,8 +88,7 @@ document.addEventListener("click", e => {
 });
 
 // --- mini model switcher in the chat dock: a pill showing the current brain,
-// clicking it drops the live catalog to swap without leaving the conversation.
-// Reuses switchModel() (the same /api/settings path the Settings page uses).
+// clicking it drops the pinned chat-switcher list without leaving the conversation.
 function syncModelChip(){
   const el = document.getElementById("modelchip");
   if (!el || !D || !D.settings) return;

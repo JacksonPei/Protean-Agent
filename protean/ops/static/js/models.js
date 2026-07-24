@@ -1,4 +1,4 @@
-// protean dashboard — settings write (applyModel), model picker/catalog/pins.
+// protean dashboard — settings write (applyModel), model picker, and pinned models.
 // Split out of app.js: classic <script>, shared global scope (no build
 // step, no modules). Load order + rules: static/README.md.
 
@@ -68,7 +68,6 @@ async function loadModelList(provider){
   } else {
     msg.textContent = modelCatalog.error ? `model list unavailable: ${modelCatalog.error}` : "";
   }
-  renderCatalog();
 }
 
 function updateProviderSettings(provider){
@@ -76,123 +75,6 @@ function updateProviderSettings(provider){
     field.style.display = field.dataset.providerKey === provider ? "flex" : "none";
   });
   loadModelList(provider);
-}
-
-// The catalog browser (shown when the endpoint lists models, i.e. OpenRouter):
-// suggested picks per SLOT, a search + free/tools filter, and the full list
-// grouped by vendor. Every row can go to either slot: "use" is the loop model
-// (needs tool calling), "gate" is the small model (needs terse JSON, so
-// reasoning models are steered away from it).
-let catFilter = {q: "", free: false, tools: false};
-
-function modelRow(m, st){
-  const cur = m.id === st.model, curGate = m.id === st.small_model;
-  const isPinned = (st.pinned || []).some(p => p.provider === st.provider && p.model === m.id);
-  const price = m.free ? "free" : (m.price_out != null ? `$${m.price_in}/$${m.price_out} per M` : "");
-  const tags = [price, m.context ? Math.round(m.context/1000) + "k ctx" : ""]
-               .filter(Boolean).join(" · ");
-  return `<div class="tool" style="display:flex;align-items:center;gap:8px;padding:6px 8px">
-    <a class="pinstar ${isPinned?"on":""}" title="${isPinned?"pinned to Your models — click to remove":"pin to Your models (shows in chat switcher)"}"
-       onclick="pinModel('${esc(st.provider)}','${esc(m.id)}','${isPinned?"unpin":"pin"}')">${isPinned?"★":"☆"}</a>
-    <code style="flex:1;word-break:break-all">${esc(m.id)}</code>
-    <span class="meta" style="margin:0;white-space:nowrap">${esc(tags)}</span>
-    ${m.reasoning ? `<span class="srcpill apple" title="thinks out loud before answering: fine for the loop, a poor fit for the gate's tiny token budget">reasoning</span>` : ""}
-    ${curGate ? `<span class="srcpill">GATE</span>`
-              : `<a class="reveal" data-id="${esc(m.id)}" onclick="switchModel(this.dataset.id,true)" title="use as the gate/summary model">gate</a>`}
-    ${cur ? `<span class="srcpill" style="background:var(--good-soft);color:var(--good)">CURRENT</span>`
-          : (m.tools === false ? `<span class="meta" style="margin:0" title="the loop needs tool calling">chat-only</span>`
-                               : `<button class="save" data-id="${esc(m.id)}" onclick="switchModel(this.dataset.id)">use</button>`)}
-  </div>`;
-}
-
-// Slot suggestions are transparent heuristics over catalog metadata (tools,
-// price, context, reasoning), NOT a quality leaderboard. Loop: tool-capable,
-// free first, then biggest context. Gate: cheap non-reasoning instruct-style.
-const GATE_HINT = /instruct|gemma|haiku|flash|mini|nano|lite|small/;
-function loopPicks(ms){
-  return ms.filter(m => m.tools)
-           .sort((a,b) => (b.free - a.free) || ((b.context||0) - (a.context||0))).slice(0, 4);
-}
-function gatePicks(ms){
-  return ms.filter(m => m.tools !== false && m.reasoning !== true
-                        && (m.free || (m.price_out != null && m.price_out <= 1.5)))
-           .sort((a,b) => (GATE_HINT.test(b.id) - GATE_HINT.test(a.id))
-                        || (b.free - a.free) || ((a.price_out||99) - (b.price_out||99))).slice(0, 4);
-}
-
-function renderCatalog(){
-  const box = document.getElementById("catalog");
-  if (!box || !modelCatalog) return;
-  const all = modelCatalog.models || [];
-  const head = document.getElementById("catalog-h");
-  if (!modelCatalog.listed || !all.length){
-    box.style.display = "none"; if (head) head.style.display = "none"; return;
-  }
-  box.style.display = ""; if (head) head.style.display = "";
-  box.innerHTML = `
-    <div class="cat-controls">
-      <input id="cat-q" type="text" placeholder="filter models…" value="${esc(catFilter.q)}"
-        onfocus="markEditing()" oninput="catFilter.q=this.value;renderCatalogList()">
-      <label class="meta" style="margin:0"><input type="checkbox" id="cat-free" ${catFilter.free?"checked":""}
-        onchange="catFilter.free=this.checked;renderCatalogList()"> free only</label>
-      <label class="meta" style="margin:0"><input type="checkbox" id="cat-tools" ${catFilter.tools?"checked":""}
-        onchange="catFilter.tools=this.checked;renderCatalogList()"> tool-capable only</label>
-    </div>
-    <div id="cat-list"></div>
-    <div class="meta" id="free-switch-msg" style="margin-top:6px"></div>`;
-  renderCatalogList();
-}
-
-function renderCatalogList(){
-  const list = document.getElementById("cat-list");
-  if (!list || !modelCatalog) return;
-  const saved = (D && D.settings) || {};
-  // While editing, the catalog belongs to the provider selected in Settings,
-  // not necessarily the provider that is still running this chat.
-  const st = {...saved,
-    provider: document.getElementById("set-provider")?.value || saved.provider,
-    model: document.getElementById("set-model")?.value || saved.model,
-    small_model: document.getElementById("set-small-model")?.value || saved.small_model};
-  const all = modelCatalog.models || [];
-  const q = catFilter.q.trim().toLowerCase();
-  const shown = all.filter(m => (!q || m.id.toLowerCase().includes(q))
-                             && (!catFilter.free || m.free)
-                             && (!catFilter.tools || m.tools));
-  let h = "";
-  if (!q && !catFilter.free && !catFilter.tools){
-    h += `<div class="meta" style="margin:4px 0">Suggested picks: transparent heuristics from catalog metadata (tools, price, context), not a quality leaderboard</div>`;
-    h += `<div class="meta" style="margin:6px 0 2px"><b>For the loop</b> (needs tool calling; free first, biggest context)</div>`;
-    h += loopPicks(all).map(m => modelRow(m, st)).join("");
-    h += `<div class="meta" style="margin:10px 0 2px"><b>For the gate</b> (cheap, terse, non-reasoning)</div>`;
-    h += gatePicks(all).map(m => modelRow(m, st)).join("");
-    h += `<div class="meta" style="margin:12px 0 2px"><b>Everything</b> (${all.length} models, by vendor)</div>`;
-  } else {
-    h += `<div class="meta" style="margin:4px 0">${shown.length} of ${all.length} models</div>`;
-  }
-  const vendors = {};
-  shown.forEach(m => (vendors[m.id.split("/")[0]] ??= []).push(m));
-  const expand = q || catFilter.free || catFilter.tools;
-  h += Object.keys(vendors).sort().map(v => `
-    <details ${expand ? "open" : ""}><summary><code>${esc(v)}</code>
-      <span class="meta" style="margin-left:6px">${vendors[v].length}${vendors[v].some(m=>m.free) ? " · has free" : ""}</span></summary>
-      ${vendors[v].map(m => modelRow(m, st)).join("")}
-    </details>`).join("");
-  list.innerHTML = h;
-}
-
-// One-click model switch: same /api/settings path as the Save button, keeping
-// the other slot (main vs gate) as-is. Live for the next turn.
-async function switchModel(id, asGate){
-  const st = (D && D.settings) || {};
-  const provider = document.getElementById("set-provider")?.value || st.provider;
-  const model = document.getElementById("set-model")?.value || st.model;
-  const smallModel = document.getElementById("set-small-model")?.value || st.small_model;
-  const msg = document.getElementById("free-switch-msg");
-  if (msg) msg.textContent = "switching…";
-  const r = await applyModel({provider,
-    model: asGate ? model : id, small_model: asGate ? id : smallModel});
-  if (msg) msg.textContent = r.error ? ("Error: " + r.error)
-                                     : (asGate ? "Gate model is now " : "Model is now ") + id + ". Applies from your next message.";
 }
 
 // "Your models" — the curated shortlist the chat pill shows, spanning every
@@ -216,8 +98,9 @@ function yourModelsCard(st){
   // Populate the model <select> for the initially-selected provider once the
   // card is in the DOM (a fresh fetch of that provider's catalog).
   setTimeout(() => loadAddModels(st.provider), 0);
-  return `<h2>Your models <span class="meta" style="font-weight:400">— what the chat switcher shows</span></h2>
+  return `<h2>Your models <span class="meta" style="font-weight:400">— chat switcher shortcuts</span></h2>
     <div class="card">
+      <div class="settings-note">Only controls the models shown in Chat's switcher. It does not change the Agent's active Provider or LLM until you select one there.</div>
       ${rows}
       <div class="addmodel">
         <select id="add-prov" onfocus="markEditing()" onchange="loadAddModels(this.value)">${provOpts}</select>

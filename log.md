@@ -1,5 +1,12 @@
 # Change Log
 
+## 2026-07-24 - Dashboard settings clarity and visual simplification
+
+- Removed the duplicate advanced Model catalog from Settings; the Provider-specific Loop and Gate selectors are now the sole active-model controls.
+- Clarified that **Your models** only curates Chat switcher shortcuts, while **Provider & keys** configures the active Agent runtime.
+- Aligned the Provider, model, and API-key controls into one visual hierarchy and moved the local-key privacy warning directly below the selected Provider's key field.
+- Reworked the dashboard styling toward a restrained documentation-style layout with clear panels, borders, and controls.
+
 ## 2026-07-24 - Repository-wide Ruff CI cleanup
 
 - Applied Ruff's safe formatting and modernization fixes across application code, scripts, and deterministic evaluations.

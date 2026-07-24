@@ -254,13 +254,14 @@ const VIEWS = {
   },
   settings(d){
     const st = d.settings || {providers:[]};
-    const providerKeys = st.providers.map(p => `<label class="fld" data-provider-key="${esc(p.name)}" style="display:${p.name === st.provider ? "flex" : "none"}"><span>${esc(p.name)} key <span class="meta">(${esc(p.key_env)})</span>
+    const providerKeys = st.providers.map(p => `<label class="api-key-field" data-provider-key="${esc(p.name)}" style="display:${p.name === st.provider ? "flex" : "none"}"><span>${esc(p.name)} key <span class="meta">(${esc(p.key_env)})</span>
       ${p.key_set ? `<span class="srcpill" style="background:var(--good-soft);color:var(--good)">set ····${esc(p.key_last4)}</span>`
                    : `<span class="srcpill apple">not set</span>`}</span>
       <input type="password" data-key="${esc(p.key_env)}" placeholder="${p.key_set ? "key on file — blank keeps it" : "paste key"}"></label>`).join("");
     let h = `<div class="card">Using Provider: <b>${esc(st.provider)}</b><br>Loop LLM: <code>${esc(st.model)}</code><br>Gate &amp; summarizer: <code>${esc(st.small_model)}</code><div class="meta" style="margin:8px 0 0">⚠️:&nbsp;&nbsp;the loop llm gives you the answers; the small gate llm decides memory retrieval and distills chats.</div></div>`;
     h += yourModelsCard(st);
     h += `<h2>Provider &amp; keys</h2><div class="card">
+      <div class="settings-note">The active runtime configuration. Choose the Provider, Loop LLM, Gate LLM, and its API key here.</div>
       <label class="fld">Provider
         <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
       ${st.base_url?`<div class="meta" style="margin:4px 0 8px">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list below comes from it.</div>`:""}
@@ -269,15 +270,13 @@ const VIEWS = {
       <label class="fld">Gate / summary model (the small model that decides whether a message needs memory, and distills chats into facts; pick something cheap and terse)
         <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select></label>
       <div class="meta" id="model-list-msg" style="margin:4px 0 8px"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
-      <div class="adv"><div class="meta" style="margin:10px 0 4px">API keys</div>
-      <div class="meta" style="margin:10px 0 4px">Keys stay in your local <code>.env</code> — never sent back to this page (only a set/not-set status and the last 4 digits). Leave a field blank to keep the current key.</div>
+      <div class="api-keys"><div class="field-title">API keys</div>
       ${providerKeys}
+      <div class="meta key-note">⚠️: Keys stay in your local <code>.env</code> — never sent back to this page (only a set/not-set status and the last 4 digits). Leave a field blank to keep the current key.</div>
       </div>
       <div style="margin-top:12px"><button class="save" onclick="saveSettings()">Save &amp; switch</button>
         <span class="meta" id="set-msg" style="margin-left:10px"></span></div>
     </div>
-    <h2 id="catalog-h" style="display:none">Model catalog: click to switch</h2>
-    <div class="card" id="catalog" style="display:none"></div>
     <h2>Web search key (optional)</h2><div class="card">
       <div class="meta" style="margin-bottom:8px">A free <a class="reveal" onclick="window.open('https://tavily.com','_blank')">Tavily</a> key makes the <code>search_web</code> tool reliable (the World Cup demo). Stored in your local <code>.env</code>, same as above.</div>
       <label class="fld"><span>Tavily key <span class="meta">(${esc(st.search_key_env||"TAVILY_API_KEY")})</span>
