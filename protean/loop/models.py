@@ -6,7 +6,7 @@ in, content blocks out). Providers plug in two ways:
   anthropic wire format (native)     → Anthropic, Kimi/Moonshot, GLM/Z.ai, MiniMax
   openai wire format (thin adapter)  → OpenAI, Google Gemini, DeepSeek, OpenRouter
 
-Pick with PROTEAN_PROVIDER=anthropic|openai|gemini|deepseek|minimax|kimi|glm|openrouter
+Pick with PROTEAN_PROVIDER=anthropic|openai|gemini|deepseek|yunwu|minimax|kimi|glm|openrouter
 and set that provider's API key in .env. Override the model ids with PROTEAN_MODEL /
 PROTEAN_SMALL_MODEL if the defaults below age out — they're just strings. This
 matters most for openrouter: it's a single key in front of hundreds of models,
@@ -78,6 +78,12 @@ PROVIDERS: dict[str, Provider] = {
                           flagship="gemini-3.1-pro-preview", fast="gemini-3.5-flash"),
     "deepseek":  Provider("openai", "DEEPSEEK_API_KEY", "https://api.deepseek.com",
                           "deepseek-v4-pro", "deepseek-v4-pro"),
+    # Yunwu exposes its hosted models through an OpenAI-compatible endpoint.
+    # Keep Pro on the agent loop and use Flash for the retrieval gate and
+    # consolidation, where lower latency matters more than deep reasoning.
+    "yunwu":     Provider("openai", "YUNWU_API_KEY", "https://yunwu.ai/v1",
+                          "deepseek-v4-pro", "deepseek-v4-flash",
+                          flagship="deepseek-v4-pro", fast="deepseek-v4-flash"),
     "minimax":   Provider("anthropic", "MINIMAX_API_KEY", "https://api.minimaxi.com/anthropic",
                           "MiniMax-M3", "MiniMax-M2"),
     # K3 is the flagship default; the gate/summarizer stays on cheap K2.6

@@ -1,5 +1,12 @@
 # Change Log
 
+## 2026-07-24 - Yunwu OpenAI-compatible DeepSeek provider
+
+- Added the `yunwu` provider using Yunwu's OpenAI-compatible endpoint, `https://yunwu.ai/v1`.
+- Added `YUNWU_API_KEY` configuration and Dashboard provider selection/catalog support.
+- Set `deepseek-v4-pro` as the default agent model and `deepseek-v4-flash` as the default gate/summarizer model.
+- Documented the setup in `.env.example` and `README.md`, and added an offline regression test for the endpoint, key, and model defaults.
+
 ## 2026-07-22 - Evaluation taxonomy
 
 - Added `evals/README.md`.
