@@ -1,0 +1,57 @@
+"""CLI gateway — the zero-setup way to talk to your Protean.
+
+The Gateway Interface box: a gateway only moves text in and out; everything
+interesting happens in the loop.
+"""
+
+from __future__ import annotations
+
+from rich.console import Console
+from rich.panel import Panel
+
+from protean.app import Protean
+
+console = Console()
+
+
+def _observer(kind: str, event: dict) -> None:
+    """Show the loop's internals live — the video's 'transparent harness' beat."""
+    if kind == "tool":
+        console.print(
+            f"  [dim]tool · {event['tool']}({event['args']}) → {event['output'][:80]}[/dim]"
+        )
+    elif kind == "gate":
+        console.print(f"  [dim]gate · {event['decision']} — {event.get('reason', '')}[/dim]")
+    elif kind == "consolidation":
+        console.print(
+            f"  [dim]memory · consolidated {event['new_facts']} fact(s) from recent chats[/dim]"
+        )
+
+
+def main() -> None:
+    protean = Protean()
+    protean.session.session_id = "terminal"  # its own conversation thread in the inbox
+    console.print(
+        Panel.fit(
+            "[bold]Protean[/bold] — local, yours, transparent.\n"
+            f"home: {protean.settings.home.resolve()}   model: {protean.settings.model}\n"
+            "Ctrl-D or /quit to exit.",
+            border_style="cyan",
+        )
+    )
+    while True:
+        try:
+            user_message = console.input("[bold cyan]you ›[/bold cyan] ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not user_message:
+            continue
+        if user_message in ("/quit", "/exit"):
+            break
+        result = protean.respond(user_message, observer=_observer, source="cli")
+        console.print(f"[bold green]protean ›[/bold green] {result.reply}\n")
+    console.print("[dim]bye — your memory stays in state.db[/dim]")
+
+
+if __name__ == "__main__":
+    main()

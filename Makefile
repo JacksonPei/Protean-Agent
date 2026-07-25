@@ -1,0 +1,44 @@
+# protean-agent — one command per pillar.
+#
+# Make is not a framework — it's a 45-year-old command shortcut tool that
+# ships with every Mac/Linux. Each target below is just the shell command
+# you'd otherwise type. `make run` = "run the python below", nothing more.
+#
+# PY picks the project venv automatically so you never need to remember
+# `source .venv/bin/activate` — both work, this is just fewer steps.
+PY := $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python)
+
+.PHONY: run brief dashboard trace eval eval-judge benchmark-live gate lint
+
+run:            ## chat with Protean in the terminal
+	$(PY) -m protean
+
+brief:          ## morning briefing from calendar + mail + memory
+	$(PY) -m protean brief
+
+dashboard:      ## everything on one page — http://localhost:7777
+	$(PY) -m protean.ops.dashboard
+
+trace:          ## deep trace waterfalls (Phoenix) at http://localhost:6006
+	$(PY) -m phoenix.server.main serve
+
+eval:           ## offline regression tests (0/1, no judge involved)
+	$(PY) -m pytest -q tests/regression
+
+eval-judge:     ## live LLM-as-judge tests (scored %, needs an API key)
+	$(PY) -m pytest -q tests/live/test_response_quality.py
+
+benchmark-live: ## fixed agentic cases against the configured real model
+	$(PY) -m pytest -q tests/live/test_agentic_cases.py
+
+gate:           ## the release gate: deterministic must pass, judge must clear threshold
+	$(PY) -m protean.ops.release_gate
+
+shootout:       ## same tasks, different brains: make shootout RUNS="kimi:kimi-k3 anthropic:claude-opus-4-8"
+	$(PY) scripts/shootout.py $(RUNS)
+
+shootout-coding: ## coding round via pi, scored by tests: make shootout-coding RUNS="kimi:kimi-k3 anthropic:claude-opus-4-8"
+	$(PY) scripts/shootout.py $(RUNS) --coding
+
+lint:
+	$(PY) -m ruff check protean tests
