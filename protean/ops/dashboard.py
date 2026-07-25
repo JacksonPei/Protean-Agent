@@ -9,9 +9,9 @@ One stdlib HTTP server reading the files Protean already writes:
   eval             eval_report.json (written by `make gate`)
 
 The overview mirrors the architecture diagram — every box is clickable and
-opens that section's live data. The chat dock is a real gateway: type (or speak)
-a message and watch the same harness (gate, loop, tools, memory) that the CLI/
-voice/telegram gateways drive light up in the browser as it runs.
+opens that section's live data. The chat dock is a real gateway: type a message
+and watch the same harness (gate, loop, tools, memory) that the CLI and
+dashboard drive light up in the browser as it runs.
 
 The frontend is plain static files (static/index.html + style.css + app.js)
 served as-is — no build step, no framework. This file is just the server + API.
@@ -29,7 +29,7 @@ from pathlib import Path
 
 from protean.config import load_settings
 from protean.db import connect
-from protean.ops import compare_history, scoring
+from protean.ops import compare_history, scoring, trajectory_eval
 from protean.ops import judge as judge_mod
 
 PORT = 7777
@@ -44,6 +44,11 @@ STATIC = Path(__file__).resolve().parent / "static"
 _agent = None
 _agent_lock = threading.Lock()
 _dashboard_session = None  # this dashboard run's chat thread (dated; stable across refreshes)
+# Dashboard polling must not launch an MCP process every five seconds. Cache a
+# short-lived discovery snapshot until mcp.json changes; the real Agent still
+# creates its own live bridge on the first chat.
+_mcp_display_cache: dict = {}
+_mcp_display_lock = threading.Lock()
 
 
 def _dash_session() -> str:
@@ -159,13 +164,17 @@ def chat(message: str) -> dict:
         "consolidation": {"new_facts": cons["new_facts"]} if cons else None,
         "iterations": result.iterations,
         "latency_ms": latency_ms,
+        "ttft_ms": getattr(result, "ttft_ms", None),
+        "run_id": getattr(result, "run_id", None),
+        "tokens_in": getattr(result, "tokens_in", 0),
+        "tokens_out": getattr(result, "tokens_out", 0),
     }
 
 
 def chat_stream(message: str, emit) -> None:
     """Run one turn, calling emit(kind, event) for every harness event AS it
     happens — gate decision, tool calls, and the reply text token by token —
-    so the browser can show thinking stream in (like the CLI/voice do). Ends
+    so the browser can show thinking stream in (like the CLI does). Ends
     with a 'done' event carrying the final structured result."""
     events: list[dict] = []
 
@@ -201,6 +210,10 @@ def chat_stream(message: str, emit) -> None:
             "consolidation": {"new_facts": cons["new_facts"]} if cons else None,
             "iterations": result.iterations,
             "latency_ms": latency_ms,
+            "ttft_ms": getattr(result, "ttft_ms", None),
+            "run_id": getattr(result, "run_id", None),
+            "tokens_in": getattr(result, "tokens_in", 0),
+            "tokens_out": getattr(result, "tokens_out", 0),
             "model": agent.settings.model,  # which brain answered — shown per card
         },
     )
@@ -291,7 +304,7 @@ def compare_stream(
     """Race the models and stream each one's harness LIVE — gate decision and
     tool calls, per model — so every column plays out like the chat dock instead
     of a static 'racing…'. Each contestant runs the REAL loop (tools included) in
-    its own isolated temp home, so it can create events / save notes / search
+    its own isolated temp home, so it can create events and save notes without
     without touching your real data. Parallel threads share one SSE socket, so
     emit() is serialized behind a lock; each event is tagged with its `spec` so
     the browser routes it to the right column."""
@@ -635,6 +648,11 @@ def _tool_status(output: str) -> str:
     return "ok"
 
 
+def _trajectory_for_session(records: list[dict], session_id: str) -> list[dict]:
+    """Keep live-evaluation metrics scoped to one chat session."""
+    return [record for record in records if record.get("session_id") == session_id]
+
+
 def collect() -> dict:
     """Everything the page shows, in one JSON blob."""
     settings = load_settings()
@@ -654,11 +672,34 @@ def collect() -> dict:
                 events.append(json.loads(line))
             except json.JSONDecodeError:
                 continue
-    turns, current, wake_scans = [], None, []
+    turns, current, active_runs = [], None, {}
+
+    def absorb(turn: dict, event: dict) -> bool:
+        """Apply one event to one turn; return true when it is complete."""
+        kind = event.get("type")
+        if kind == "gate":
+            turn["gate"] = event
+        elif kind == "llm":
+            turn["llm_calls"].append(event)
+        elif kind == "tool":
+            turn["tools"].append(event)
+        elif kind == "consolidation":
+            turn["consolidation"] = event
+        elif kind == "error":
+            turn["error"] = event
+        elif kind == "turn_end":
+            turn["reply"] = event.get("reply")
+            turn["iterations"] = event.get("iterations")
+            turn["latency_ms"] = event.get("latency_ms")
+            turn["ttft_ms"] = event.get("ttft_ms")
+            return True
+        return False
+
     for ev in events:
         kind = ev.get("type")
         if kind == "turn_start":
-            current = {
+            created = {
+                "run_id": ev.get("run_id"),
                 "user_message": ev.get("user_message"),
                 "ts": ev.get("ts"),
                 "gate": None,
@@ -666,26 +707,26 @@ def collect() -> dict:
                 "tools": [],
                 "reply": None,
             }
-        elif kind == "wake_scan":
-            wake_scans.append(ev)
-        elif current is not None:
-            if kind == "gate":
-                current["gate"] = ev
-            elif kind == "llm":
-                current["llm_calls"].append(ev)
-            elif kind == "tool":
-                current["tools"].append(ev)
-            elif kind == "consolidation":
-                current["consolidation"] = ev
-            elif kind == "turn_end":
-                current["reply"] = ev.get("reply")
-                current["iterations"] = ev.get("iterations")
-                turns.append(current)
-                current = None
+            if created["run_id"]:
+                active_runs[created["run_id"]] = created
+            else:
+                current = created  # legacy traces have no id
+        elif ev.get("run_id") in active_runs:
+            active = active_runs[ev["run_id"]]
+            if absorb(active, ev):
+                turns.append(active)
+                del active_runs[ev["run_id"]]
+        elif current is not None and absorb(current, ev):
+            turns.append(current)
+            current = None
     if current is not None:  # a turn that never ended = the smoking gun for hangs
         current["reply"] = "TURN NEVER FINISHED — check for a hang after this point"
         current["unfinished"] = True
         turns.append(current)
+    for unfinished in active_runs.values():
+        unfinished["reply"] = "TURN NEVER FINISHED — check for a hang after this point"
+        unfinished["unfinished"] = True
+        turns.append(unfinished)
 
     # --- derive per-turn latency + dollar cost (the ops numbers humans feel)
     if settings.base_url or settings.provider == "openrouter":
@@ -695,7 +736,9 @@ def collect() -> dict:
         start, end = _parse_ts(t["ts"]), None
         last = t["llm_calls"][-1]["ts"] if t["llm_calls"] else None
         end = _parse_ts(last)
-        t["latency_ms"] = int((end - start).total_seconds() * 1000) if start and end else None
+        t["latency_ms"] = t.get("latency_ms") or (
+            int((end - start).total_seconds() * 1000) if start and end else None
+        )
         tin = sum(c.get("usage", {}).get("in", 0) for c in t["llm_calls"])
         tout = sum(c.get("usage", {}).get("out", 0) for c in t["llm_calls"])
         t["cost"] = tin / 1e6 * price_in + tout / 1e6 * price_out
@@ -739,6 +782,16 @@ def collect() -> dict:
             except json.JSONDecodeError:
                 pass
     eval_history.reverse()
+
+    current_session = _agent.session.session_id if _agent is not None else _dash_session()
+    trajectory_records = _trajectory_for_session(
+        trajectory_eval.read_jsonl(home / "trajectory_evals.jsonl", limit=500), current_session
+    )
+    trajectory_feedback_rows = trajectory_eval.read_jsonl(home / "trajectory_feedback.jsonl", limit=500)
+    trajectory = trajectory_eval.aggregate(trajectory_records, trajectory_feedback_rows)
+    trajectory["judge_enabled"] = os.getenv("PROTEAN_TRAJECTORY_JUDGE", "").lower() in {
+        "1", "true", "yes"
+    }
 
     outbox = [
         {"name": p.name, "text": p.read_text()[:400]}
@@ -802,7 +855,6 @@ def collect() -> dict:
             "trace_files": len(trace_files),
         },
         "turns": turns[::-1][:50],
-        "wake_scans": wake_scans[::-1][:25],
         # last raw trace lines, so Ops shows traces inline (no folder needed)
         "trace_tail": [
             {
@@ -831,7 +883,7 @@ def collect() -> dict:
             "SELECT role, content, consolidated, source, session_id, created_at FROM chat_log ORDER BY id DESC LIMIT 80"
         )[::-1],
         "sessions": session_list(conn),
-        "current_session": (_agent.session.session_id if _agent is not None else _dash_session()),
+        "current_session": current_session,
         "consolidate_every": settings.consolidate_every,
         "calendar": rows(
             'SELECT title, start, "end", attendees, created_at FROM calendar_events ORDER BY start'
@@ -840,6 +892,7 @@ def collect() -> dict:
         "skills": skills,
         "eval_report": eval_report,
         "eval_history": eval_history,
+        "trajectory": trajectory,
         "db": db_info,
         "settings": settings_info(),
         "tools": tools_info(),
@@ -896,35 +949,54 @@ def session_list(conn) -> list[dict]:
     return out
 
 
-# A tool's origin, for grouping in the Tools tab (name → category).
-_FLAGSHIP = {"create_event", "list_events", "save_note", "send_message"}
-_SELFMGMT = {"manage_memory", "update_soul", "create_skill"}
-_APPLE = {"read_apple_calendar", "read_apple_mail", "create_reminder", "create_note"}
-_WEB = {"search_web"}
+def _discover_mcp_tools(mcp_path: Path) -> dict:
+    """Start configured MCP servers once to obtain their schemas for display.
 
+    The temporary bridge is closed immediately after list_tools. Its catalog is
+    cached by mcp.json metadata, so a passive Dashboard poll does not repeatedly
+    start Node/Python MCP subprocesses.
+    """
+    global _mcp_display_cache
+    try:
+        stamp = (str(mcp_path.resolve()), mcp_path.stat().st_mtime_ns, mcp_path.stat().st_size)
+    except OSError as exc:
+        return {"tools": [], "errors": [str(exc)], "discovered": False}
 
-def _tool_source(name: str, mcp_servers: list[str]) -> str:
-    if name in _FLAGSHIP:
-        return "flagship"
-    if name in _WEB:
-        return "web"
-    if name in _SELFMGMT:
-        return "self-management"
-    if name in _APPLE:
-        return "apple"
-    if any(name.startswith(f"{s}_") for s in mcp_servers):
-        return "mcp"
-    return "other"
+    with _mcp_display_lock:
+        if _mcp_display_cache.get("stamp") == stamp:
+            return _mcp_display_cache["result"]
+
+        result = {"tools": [], "errors": [], "discovered": False}
+        bridge = None
+        try:
+            from protean.tools.mcp_client import MCPBridge
+
+            bridge = MCPBridge(mcp_path)
+            result["tools"] = bridge.start()
+            result["errors"] = [
+                f"{server}: {detail}" for server, detail in bridge.errors.items()
+            ]
+            result["discovered"] = True
+        except ImportError:
+            result["errors"] = ["MCP support is not installed — pip install -e '.[mcp]'"]
+        except Exception as exc:
+            result["errors"] = [str(exc)]
+        finally:
+            if bridge is not None:
+                bridge.close()
+
+        _mcp_display_cache = {"stamp": stamp, "result": result}
+        return result
 
 
 def tools_info() -> dict:
     """The agent's available tools + any configured MCP servers — so the Tools
     tab shows CAPABILITIES, not just the artifacts tool calls produced. Reflects
-    the live agent's registry when one exists (exact), else builds a display-only
-    catalog (no MCP subprocess is spawned just to render the page)."""
+    the live agent's registry when one exists; before the first chat it performs
+    a cached MCP schema discovery so configured tools remain visible."""
     settings = load_settings()
     settings.ensure_home()
-    mcp = {"configured": False, "servers": [], "live": False}
+    mcp = {"configured": False, "servers": [], "live": False, "discovered": False, "errors": []}
     mcp_path = settings.home / "mcp.json"
     if mcp_path.exists():
         mcp["configured"] = True
@@ -939,11 +1011,17 @@ def tools_info() -> dict:
     if _agent is not None:
         mcp["live"] = getattr(_agent, "mcp_bridge", None) is not None
         tools = list(_agent.tools._tools.values())
+        if mcp["live"]:
+            mcp["discovered"] = True
+            mcp["errors"] = [
+                f"{server}: {detail}"
+                for server, detail in getattr(_agent.mcp_bridge, "errors", {}).items()
+            ]
     else:
-        # Display-only: same tools minus MCP (building the real registry would
-        # start MCP servers, which we don't want on a 5-second poll).
+        # Display-only catalog. MCP schemas are discovered once and cached until
+        # mcp.json changes, so they are visible before a chat creates the Agent.
         from protean.memory import Memory
-        from protean.tools import calendar, memory_admin, messages, notes, search
+        from protean.tools import calendar, memory_admin, notes
 
         conn = connect(settings.home)
         mem = Memory(conn, settings, None)
@@ -951,8 +1029,6 @@ def tools_info() -> dict:
             calendar.make_tool(conn, settings.home, apple_calendar=settings.apple_calendar),
             calendar.make_list_tool(conn),
             notes.make_tool(conn),
-            messages.make_tool(settings.home),
-            search.make_tool(),
             memory_admin.make_manage_memory_tool(mem),
             memory_admin.make_update_soul_tool(settings),
             memory_admin.make_create_skill_tool(settings, mem),
@@ -961,23 +1037,32 @@ def tools_info() -> dict:
             from protean.tools import apple
 
             tools += apple.make_tools()
+        if settings.experimental:
+            from protean.tools import experimental
+
+            tools += experimental.make_tools(settings)
+        if mcp["configured"]:
+            discovered = _discover_mcp_tools(mcp_path)
+            tools += discovered["tools"]
+            mcp["discovered"] = discovered["discovered"]
+            mcp["errors"] = discovered["errors"]
     for t in tools:
         catalog.append(
             {
                 "name": t.name,
                 "description": t.description,
-                "source": _tool_source(t.name, mcp["servers"]),
+                "kind": t.kind,
+                "category": t.category,
+                "execution_note": t.execution_note,
             }
         )
-    catalog.sort(key=lambda c: (c["source"], c["name"]))
-    from protean.tools.experimental import PLANNED
+    catalog.sort(key=lambda c: (c["kind"], c["category"], c["name"]))
 
     return {
         "catalog": catalog,
         "mcp": mcp,
         "apple_on": settings.apple_tools,
-        "planned": PLANNED,
-    }  # whiteboard boxes not wired in yet (coming soon)
+    }
 
 
 def run_query(payload: dict) -> dict:
@@ -1012,43 +1097,6 @@ def run_query(payload: dict) -> dict:
         return {"error": str(exc)}
 
 
-_whisper = None
-_whisper_lock = threading.Lock()
-
-
-def transcribe_audio(raw: bytes) -> dict:
-    """Server-side speech-to-text for the dashboard mic button — the SAME local
-    Whisper (`make voice` uses it), so voice works in the browser without any
-    cloud. Needs the [voice] extra. Returns {text} or a friendly {error}."""
-    if not raw:
-        return {"error": "no audio received"}
-    try:
-        from faster_whisper import WhisperModel
-    except ImportError:
-        return {"error": "voice isn't installed — run: pip install -e '.[voice]'"}
-    global _whisper
-    import os as _os
-    import tempfile
-
-    with _whisper_lock:
-        if _whisper is None:
-            _whisper = WhisperModel(os.getenv("PROTEAN_WHISPER_MODEL", "base"), compute_type="int8")
-    # the browser sends WAV (PCM) — Whisper/PyAV decode it reliably (WebM/Opus
-    # from MediaRecorder often fails to decode).
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        tmp.write(raw)
-    try:
-        segments, _ = _whisper.transcribe(tmp.name)
-        return {"text": " ".join(s.text for s in segments).strip()}
-    except Exception as exc:
-        return {"error": f"transcription failed: {exc}"}
-    finally:
-        try:
-            _os.unlink(tmp.name)
-        except OSError:
-            pass
-
-
 def _thread_history(conn, sid: str) -> list[dict]:
     """The ONE way to load a thread for the chat dock: role + content + the
     per-turn meta (gate/stats/tools/model) so every card renders in full.
@@ -1081,7 +1129,7 @@ def session_action(payload: dict) -> dict:
     action = payload.get("action")
     if action == "history":
         # read-only view of a conversation — never touches the agent, so the
-        # dashboard can poll it live (e.g. to show new Telegram messages arrive).
+        # dashboard can poll it live while the conversation is open.
         settings = load_settings()
         settings.ensure_home()
         conn = connect(settings.home)
@@ -1429,6 +1477,10 @@ def settings_info() -> dict:
         "provider": s.provider,
         "model": s.model or (prov.model if prov else ""),
         "small_model": s.small_model or (prov.small_model if prov else ""),
+        "loop_thinking": s.loop_thinking,
+        "small_model_thinking": s.small_model_thinking,
+        "trajectory_judge_enabled": os.getenv("PROTEAN_TRAJECTORY_JUDGE", "").lower()
+        in {"1", "true", "yes"},
         "pinned": pinned,
         # a custom endpoint (e.g. OpenRouter) set via PROTEAN_BASE_URL / PROTEAN_API_KEY
         "base_url": s.base_url or "",
@@ -1444,10 +1496,6 @@ def settings_info() -> dict:
             }
             for name, p in PROVIDERS.items()
         ],
-        # optional web-search key (Tavily) — same BYOK treatment as provider keys
-        "search_key_env": "TAVILY_API_KEY",
-        "search_key_set": bool(os.getenv("TAVILY_API_KEY")),
-        "search_key_last4": (os.getenv("TAVILY_API_KEY") or "")[-4:],
     }
 
 
@@ -1466,8 +1514,16 @@ def apply_settings(payload: dict) -> dict:
         "provider": os.getenv("PROTEAN_PROVIDER", ""),
         "model": os.getenv("PROTEAN_MODEL", ""),
         "small_model": os.getenv("PROTEAN_SMALL_MODEL", ""),
+        "loop_thinking": load_settings().loop_thinking,
+        "small_model_thinking": load_settings().small_model_thinking,
     }
-    writable = {"PROTEAN_PROVIDER", "PROTEAN_MODEL", "PROTEAN_SMALL_MODEL", "TAVILY_API_KEY"} | {
+    writable = {
+        "PROTEAN_PROVIDER",
+        "PROTEAN_MODEL",
+        "PROTEAN_SMALL_MODEL",
+        "PROTEAN_LOOP_THINKING",
+        "PROTEAN_SMALL_MODEL_THINKING",
+    } | {
         p.key_env for p in PROVIDERS.values()
     }
     env_path = find_dotenv(usecwd=True) or ".env"
@@ -1476,6 +1532,12 @@ def apply_settings(payload: dict) -> dict:
         "PROTEAN_PROVIDER": provider,
         "PROTEAN_MODEL": payload.get("model", "") or "",
         "PROTEAN_SMALL_MODEL": payload.get("small_model", "") or "",
+        "PROTEAN_LOOP_THINKING": "1"
+        if payload.get("loop_thinking", before["loop_thinking"])
+        else "0",
+        "PROTEAN_SMALL_MODEL_THINKING": "1"
+        if payload.get("small_model_thinking", before["small_model_thinking"])
+        else "0",
     }
     # Changing provider never carries a model across endpoints (live bug:
     # kimi->gemini kept gate model kimi-k3 and every turn 404'd on Gemini). But
@@ -1520,15 +1582,34 @@ def apply_settings(payload: dict) -> dict:
                 "provider": provider,
                 "model": updates["PROTEAN_MODEL"],
                 "small_model": updates["PROTEAN_SMALL_MODEL"],
+                "loop_thinking": updates["PROTEAN_LOOP_THINKING"] == "1",
+                "small_model_thinking": updates["PROTEAN_SMALL_MODEL_THINKING"] == "1",
             },
         },
     )
     return {"ok": True, **settings_info()}
 
 
+def trajectory_judge_action(payload: dict) -> dict:
+    """Persist the online LLM-Judge toggle without changing the agent model.
+
+    The evaluator reads the loop provider/model carried by each trajectory, so
+    enabling this switch always judges with that same model on future turns.
+    """
+    enabled = payload.get("enabled")
+    if not isinstance(enabled, bool):
+        return {"error": "enabled must be a boolean"}
+    from dotenv import find_dotenv, set_key
+
+    value = "1" if enabled else "0"
+    set_key(find_dotenv(usecwd=True) or ".env", "PROTEAN_TRAJECTORY_JUDGE", value)
+    os.environ["PROTEAN_TRAJECTORY_JUDGE"] = value
+    return {"ok": True, "enabled": enabled}
+
+
 def events_since(cursor):
     """New trace events past `cursor` (a line count in today's trace file).
-    Any gateway — browser, CLI, voice, Telegram — appends to this same file,
+    Either gateway — browser or CLI — appends to this same file,
     so the live diagram lights up for all of them. cursor=None returns just
     the current tail so the browser starts fresh instead of replaying history."""
     settings = load_settings()
@@ -1546,6 +1627,21 @@ def events_since(cursor):
         except json.JSONDecodeError:
             pass
     return {"events": out, "cursor": len(lines)}
+
+
+def trajectory_feedback(payload: dict) -> dict:
+    """Accept the optional 1–5 CSAT control shown under a real reply."""
+    run_id = str(payload.get("run_id") or "").strip()
+    try:
+        rating = int(payload.get("rating"))
+    except (TypeError, ValueError):
+        rating = 0
+    if not run_id or rating not in range(1, 6):
+        return {"error": "run_id and a rating from 1 to 5 are required"}
+    record = trajectory_eval.record_feedback(
+        load_settings().home, run_id, rating, str(payload.get("comment") or "")
+    )
+    return {"ok": True, "feedback": record}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1603,11 +1699,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
-        # /api/voice takes a raw audio blob, not JSON — handle it first.
-        if self.path == "/api/voice":
-            raw = self.rfile.read(length)
-            self._send(json.dumps(transcribe_audio(raw)).encode(), "application/json")
-            return
         # /api/chat/stream streams harness events (SSE) as the turn runs.
         if self.path == "/api/chat/stream":
             payload = json.loads(self.rfile.read(length) or "{}")
@@ -1675,6 +1766,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/compare/clear": compare_clear,
             "/api/compare/regrade": compare_regrade,
             "/api/compare/delete_run": compare_delete_run,
+            "/api/trajectory/feedback": trajectory_feedback,
+            "/api/trajectory/judge": trajectory_judge_action,
         }
         if self.path not in routes:
             self.send_response(404)
@@ -1705,17 +1798,6 @@ def main() -> None:
         except OSError:
             print(f"port {port} busy, trying {port + 1}…")
             continue
-        # One command, many gateways: if a Telegram token is set, run the bot
-        # too (background thread) so you don't need a separate `protean telegram`.
-        try:
-            from protean.gateway.telegram import start_in_background
-
-            if start_in_background():
-                print(
-                    "Telegram gateway → listening in the background (phone messages land here too)"
-                )
-        except Exception as exc:
-            print(f"(telegram) not started: {exc}")
         print(f"Protean dashboard → http://localhost:{port}  (Ctrl-C to stop)")
         server.serve_forever()
         return

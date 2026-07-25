@@ -8,8 +8,8 @@ thread if its last message is still within the idle window; else start fresh."""
 
 from __future__ import annotations
 
-from evals.helpers import ScriptedClient, make_protean
 from protean.ops.dashboard import _resume_or_new_session
+from tests.helpers import ScriptedClient, make_protean
 
 
 def _seed(app, session_id, age_minutes, source="dashboard"):
@@ -46,13 +46,13 @@ def test_most_recent_of_several_threads_wins(tmp_path, monkeypatch):
 
 
 def test_only_dashboard_source_threads_are_resumed(tmp_path, monkeypatch):
-    """A recent telegram/cli thread must not hijack the dashboard's resume —
+    """A recent CLI thread must not hijack the dashboard's resume —
     matched by source, not id."""
     monkeypatch.setenv("PROTEAN_SESSION_IDLE_MINUTES", "60")
     app = make_protean(tmp_path / "home", client=ScriptedClient([]))
-    _seed(app, "telegram-12345", age_minutes=1, source="telegram")
+    _seed(app, "terminal", age_minutes=1, source="cli")
     got = _resume_or_new_session(app.conn)
-    assert got.startswith("dashboard-") and got != "telegram-12345"
+    assert got.startswith("dashboard-") and got != "terminal"
 
 
 def test_new_chat_s_prefixed_thread_is_resumed(tmp_path, monkeypatch):

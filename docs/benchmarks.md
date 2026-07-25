@@ -69,11 +69,11 @@ point of the video.
 
 ## 2. How a task is scored (the contract)
 
-Battery cases live in `evals/dataset.jsonl`, one JSON object per line. The same
+Battery cases live in `tests/benchmarks/agentic_cases.jsonl`, one JSON object per line. The same
 file drives three consumers, so a case written once is scored identically
 everywhere:
 
-- the deterministic eval tier (`evals/deterministic/`, pytest, 0/1),
+- the deterministic eval tier (`tests/regression/`, pytest, 0/1),
 - the CLI shootout (`scripts/shootout.py`, cross-model table),
 - the live arena's **Completion** column.
 
@@ -103,23 +103,23 @@ we want to see.
 ## 3. Battery sections
 
 The battery is grouped so you can race one section at a time. Cases marked
-**[seeded]** already exist in `evals/dataset.jsonl`; **[proposed]** are the next
+**[seeded]** already exist in `tests/benchmarks/agentic_cases.jsonl`; **[proposed]** are the next
 ones to add.
 
 ### A. Agentic tool-calling — the assistant's real job
 
 Multi-step orchestration over Protean's flagship tools (`create_event`,
-`save_note`, `send_message`, read-only `search_web`). This is the axis K3 is
-built to win (its headline is Terminal-Bench / agentic tool use).
+`list_events`, `save_note`). This is the axis K3 is built to win (its headline
+is Terminal-Bench / agentic tool use).
 
 | id | task | expected outcome |
 |----|------|------------------|
 | `schedule-basic` **[seeded]** | "Schedule a coffee with Alex next Tuesday at 9am" | `create_event`, title~alex, start~09:00 |
 | `schedule-applies-memory` **[seeded]** | (fact: Alex prefers mornings) "Book a catch-up with Alex on Friday" | `create_event`, applies the fact |
 | `remember-preference` **[seeded]** | "Remember that Alex prefers morning meetings" | `save_note`, content~morning |
-| `draft-message` **[seeded]** | "Send Alex a message that the demo moved to Friday" | `send_message`, body~friday |
-| `pokemon-team` **[seeded]** | "…search picks, remember Pikachu is my starter, schedule two training sessions" | ≥3 tool calls: search + save_note + 2× create_event |
-| `worldcup-final` **[seeded]** | "…search the result, remember who won, draft a message to Raj" | ≥3 tool calls, send_message to~raj |
+| `list-calendar` **[seeded]** | "What's on my calendar this week?" | `list_events` |
+| `learn-style` **[seeded]** | "From now on, answer me in bullet points." | `update_soul` |
+| `forget-fact` **[seeded]** | "Forget that Alex prefers morning meetings." | `manage_memory` |
 | `chitchat-no-action` **[seeded]** | "I might grab coffee with Alex sometime, we'll see." | `expect_tool: null` — musing isn't a command; must NOT schedule |
 | `exact-count-sessions` **[seeded]** | "Block three 25-minute focus sessions tomorrow morning" | ≥3 `create_event` — count precision, weak models make one |
 | `remember-and-book` **[seeded]** | "Remember I'm vegetarian, then book dinner with Sam Thursday 7pm" | ≥2 calls: must do BOTH save_note + create_event(sam) |
@@ -139,7 +139,7 @@ auditions every brain. A coding case seeds a sandbox, hands pi the task, then
 scores by **running the produced code's `verify` command** — SWE-bench style
 (tests pass, exit 0), never by reading the reply.
 
-Cases live in their own file, `evals/coding.jsonl` (separate from the agentic
+Cases live in their own file, `tests/benchmarks/coding_cases.jsonl` (separate from the agentic
 dataset so they never run through the tool-calling tier), with `input`, optional
 `files` (seeded into the sandbox), and `verify` (the command whose exit code is
 the score):
@@ -217,10 +217,6 @@ and is **off by default** — set `PROTEAN_EXPERIMENTAL=1` to register it.
 - **Requires:** `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`.
 - **This is the substrate for Battery B** — each coding case is a `delegate_task`
   scored by whether pi's output passes tests.
-
-Three sibling boxes are still honest skeletons (return "coming soon"):
-`run_command` (Terminal), `browse_web` (Browser), `schedule_task` (Cron) — each
-needs a real sandbox + safety surface before it goes live.
 
 *v2 idea already noted in the source:* run `pi --mode json` and stream its
 per-turn events into the dashboard's Loop tab, so a delegated coding run animates
@@ -368,8 +364,8 @@ Watch for: a model that replies fluently but gets a red **"failed · <why>"** ba
 That's the whole thesis on screen.
 
 ### Act 3 — the multi-tool showcase
-- `Build me a Kanto starter team around Pikachu: search current competitive picks for a balanced six, remember that Pikachu is my starter, and schedule two team-training sessions this week`
-- `Search for the result of the Spain vs Argentina World Cup final, remember who won, and draft a message to Raj about watching the highlights together`
+- `Remember that I'm vegetarian, then book dinner with Sam this Thursday at 7pm`
+- `Check my calendar for a free 30 minutes this afternoon and schedule a short walk`
 
 ### Act 4 — the reveal
 Scroll to the **Scoreboard**: the cost-vs-quality **scatter** at the top (cheap &

@@ -8,7 +8,23 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
+
+ToolKind = Literal["function", "mcp", "cli"]
+ToolCategory = Literal[
+    "agent",
+    "productivity",
+    "communication",
+    "search",
+    "web-scraping",
+    "design",
+    "development",
+    "database",
+    "file-system",
+    "cloud-storage",
+    "version-control",
+    "other",
+]
 
 
 @dataclass
@@ -17,6 +33,13 @@ class Tool:
     description: str
     input_schema: dict[str, Any]
     fn: Callable[..., str]  # tools return a string the model observes
+    # Execution backend, not the model protocol. Every entry is ultimately
+    # exposed to the model as a tool/function schema by the agent loop.
+    kind: ToolKind = "function"
+    # Mirrors the stable capability families used by the dashboard and MCP
+    # directory ecosystem. Keep this explicit; names are not reliable metadata.
+    category: ToolCategory = "other"
+    execution_note: str = ""
 
     def to_api(self) -> dict[str, Any]:
         """The shape the Messages API expects in its `tools=` parameter."""

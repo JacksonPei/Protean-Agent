@@ -78,6 +78,7 @@ class Tracer:
         usage = event.get("usage", {})
         record = {
             "ts": _now(),
+            "run_id": getattr(self, "_run_id", None),
             "provider": self.settings.provider,
             "model": self.settings.model or "",
             "kind": "loop",
@@ -100,7 +101,8 @@ class Tracer:
                 "model": self.settings.model or "",
                 **event,
             }
-        self._write({"type": kind, **event})
+        run_id = getattr(self, "_run_id", None)
+        self._write({"type": kind, **({"run_id": run_id} if run_id else {}), **event})
         if self._otel_tracer and self._span_ctx is not None:
             with self._otel_tracer.start_as_current_span(
                 f"{kind}.{event.get('tool', event.get('decision', ''))}".rstrip("."),
@@ -113,8 +115,11 @@ class Tracer:
 
     # ---- one run = one root span + turn_start/turn_end JSONL markers
     @contextmanager
-    def turn(self, user_message: str):
-        self._write({"type": "turn_start", "user_message": user_message})
+    def turn(self, user_message: str, run_id: str | None = None):
+        """Open one traceable run. ``run_id`` joins trace, chat metadata and
+        online evaluation records even when several turns share a date file."""
+        self._run_id = run_id
+        self._write({"type": "turn_start", "user_message": user_message, **({"run_id": run_id} if run_id else {})})
         if self._otel_tracer:
             with self._otel_tracer.start_as_current_span(
                 "agent_run",
@@ -128,11 +133,17 @@ class Tracer:
                     yield self
                 finally:
                     self._span_ctx = None
+                    self._run_id = None
         else:
-            yield self
+            try:
+                yield self
+            finally:
+                self._run_id = None
 
-    def end_turn(self, reply: str, iterations: int) -> None:
-        self._write({"type": "turn_end", "reply": reply, "iterations": iterations})
+    def end_turn(self, reply: str, iterations: int, run_id: str | None = None, **meta) -> None:
+        self._write(
+            {"type": "turn_end", "reply": reply, "iterations": iterations, **({"run_id": run_id} if run_id else {}), **meta}
+        )
         if getattr(self, "_otel_provider", None):
             # flush per turn: the trace should survive even a killed process
             self._otel_provider.force_flush(timeout_millis=2000)

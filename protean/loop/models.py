@@ -191,7 +191,12 @@ def get_client(settings: Settings):
         if base_url:
             kwargs["base_url"] = base_url
         return anthropic.Anthropic(**kwargs)
-    return OpenAICompatClient(api_key=api_key, base_url=base_url, timeout=timeout)
+    client = OpenAICompatClient(api_key=api_key, base_url=base_url, timeout=timeout)
+    # Yunwu's OpenAI-compatible endpoint accepts a native `thinking` request
+    # body.  Keep this opt-in per provider: other OpenAI-compatible providers
+    # may reject that non-standard field.
+    client.supports_native_thinking = settings.provider == "yunwu"
+    return client
 
 
 class OpenAICompatClient:
@@ -282,11 +287,24 @@ class OpenAICompatClient:
             k["max_tokens"] = k.pop("max_completion_tokens", None)
             return self._client.chat.completions.create(**k, **extra)
 
-    def _create(self, *, model, messages, max_tokens, system=None, tools=None):
+    def _thinking_options(self, thinking: bool | None) -> dict:
+        """Return provider-specific request options for the Thinking toggle.
+
+        `extra_body` is how the OpenAI Python SDK sends a compatible
+        provider's extension field verbatim in the JSON request body.  Yunwu
+        documents `thinking.type` as enabled/disabled; do not send it to
+        providers that have not opted in.
+        """
+        if thinking is None or not getattr(self, "supports_native_thinking", False):
+            return {}
+        return {"extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}}}
+
+    def _create(self, *, model, messages, max_tokens, system=None, tools=None, thinking: bool | None = None):
         response = self._call(
             self._to_openai(
                 model=model, messages=messages, max_tokens=max_tokens, system=system, tools=tools
-            )
+            ),
+            **self._thinking_options(thinking),
         )
         if not getattr(response, "choices", None):
             # some OpenAI-compatible endpoints (e.g. OpenRouter on a rate
@@ -322,14 +340,14 @@ class OpenAICompatClient:
             content=blocks,
         )
 
-    def _stream(self, *, model, messages, max_tokens, system=None, tools=None):
+    def _stream(self, *, model, messages, max_tokens, system=None, tools=None, thinking: bool | None = None):
         """Anthropic-shaped streaming over an OpenAI chat.completions stream —
         same two-format bridge as _create, but yielding text as it arrives.
         Used by the loop when stream=True (e.g. the dashboard's live chat)."""
         kwargs = self._to_openai(
             model=model, messages=messages, max_tokens=max_tokens, system=system, tools=tools
         )
-        return _OpenAIStream(self, kwargs)
+        return _OpenAIStream(self, kwargs, self._thinking_options(thinking))
 
 
 class _OpenAIStream:
@@ -337,9 +355,10 @@ class _OpenAIStream:
     .text_stream for text deltas, then .get_final_message() for the assembled
     Anthropic-shaped response (text + reassembled tool calls + usage)."""
 
-    def __init__(self, client: OpenAICompatClient, kwargs: dict):
+    def __init__(self, client: OpenAICompatClient, kwargs: dict, request_options: dict | None = None):
         self._client = client
         self._kwargs = kwargs
+        self._request_options = request_options or {}
         self._text: list[str] = []
         self._tools: dict[int, dict] = {}  # index → {id, name, args}
         self._usage = None
@@ -353,7 +372,10 @@ class _OpenAIStream:
     @property
     def text_stream(self):
         stream = self._client._call(
-            self._kwargs, stream=True, stream_options={"include_usage": True}
+            self._kwargs,
+            stream=True,
+            stream_options={"include_usage": True},
+            **self._request_options,
         )
         for chunk in stream:
             if getattr(chunk, "usage", None):

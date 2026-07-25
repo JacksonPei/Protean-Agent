@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from evals.helpers import HAS_KEY, make_protean
+from tests.helpers import HAS_KEY, make_protean
 
 pytestmark = pytest.mark.skipif(
     not HAS_KEY, reason="LLM-as-judge needs the active provider's API key"
@@ -24,7 +24,7 @@ def geval_metrics():
     from deepeval.metrics import GEval
     from deepeval.test_case import LLMTestCaseParams
 
-    from evals.judge.anthropic_judge import AnthropicJudge
+    from tests.live.anthropic_judge import AnthropicJudge
 
     judge = AnthropicJudge()
     helpful = GEval(

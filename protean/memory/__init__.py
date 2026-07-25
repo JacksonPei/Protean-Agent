@@ -45,7 +45,7 @@ class Memory:
     # ---- retrieval (gated — see retrieval_gate.py for why)
     def gated_retrieve(self, message: str, notify=None) -> str:
         retrieve, query, reason = retrieval_gate.should_retrieve(
-            self.client, self.settings.small_model, message
+            self.client, self.settings.small_model, message, thinking=self.settings.small_model_thinking
         )
         if notify:
             notify("gate", {"decision": "retrieve" if retrieve else "skip", "reason": reason})
@@ -163,6 +163,7 @@ class Memory:
             self.settings.consolidate_every,
             self.facts,
             self.episodes,
+            thinking=self.settings.small_model_thinking,
         )
         if new_facts and notify:
             notify("consolidation", {"new_facts": new_facts})

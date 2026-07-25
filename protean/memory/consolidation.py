@@ -41,6 +41,7 @@ def consolidate_if_due(
     every_n: int,
     facts: SqliteFactStore,
     episodes: SqliteEpisodeStore,
+    thinking: bool = False,
 ) -> int:
     """Returns how many new facts were written (0 = not due or nothing worth keeping)."""
     rows = conn.execute(
@@ -51,10 +52,17 @@ def consolidate_if_due(
 
     log = "\n".join(f"{r['role']}: {r['content']}" for r in rows)
     try:
+        prompt = SUMMARIZER_PROMPT.format(log=log)
+        if thinking:
+            prompt += "\nReason privately if needed, then return only the required JSON."
+        thinking_kw = (
+            {"thinking": thinking} if getattr(client, "supports_native_thinking", False) else {}
+        )
         response = client.messages.create(
             model=small_model,
             max_tokens=600,
-            messages=[{"role": "user", "content": SUMMARIZER_PROMPT.format(log=log)}],
+            messages=[{"role": "user", "content": prompt}],
+            **thinking_kw,
         )
         text = "".join(b.text for b in response.content if b.type == "text")
         distilled = json.loads(text[text.index("{") : text.rindex("}") + 1])

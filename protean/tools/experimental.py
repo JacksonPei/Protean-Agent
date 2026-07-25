@@ -4,15 +4,13 @@ One of them is now ALIVE: `delegate_task` (the Sub-Agents box) hands a coding
 job to pi (https://github.com/earendil-works/pi) — a minimal open-source coding
 agent by Mario Zechner — through its headless print mode (`pi -p "task"`).
 The division of labor is the teaching point: Protean is the orchestrator (memory,
-working-memory assembly, evals, the human's context) and pi is the specialist
+working-memory assembly, tests/benchmarks, the human's context) and pi is the specialist
 contractor (read/bash/edit/write, pure coding craft). Protean hires; pi codes;
 Protean's release gate can then inspect the work. v2 idea: run `pi --mode json`
 and stream its per-turn events into the dashboard's Loop tab.
 
-The other three boxes are still SKELETONS on purpose: each shows the *shape* of
-a capability and returns an honest "coming soon" (terminal/browser tools need a
-real sandbox + safety surface first). Everything here is OFF by default; set
-`PROTEAN_EXPERIMENTAL=1` to register these tools.
+Everything here is OFF by default; set `PROTEAN_EXPERIMENTAL=1` to register the
+coding delegation tool.
 """
 
 from __future__ import annotations
@@ -28,35 +26,12 @@ from protean.tools.registry import Tool
 
 PI_INSTALL_HINT = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent"
 
-# Still-skeleton boxes: name → what it will do, and its box on the whiteboard.
-PLANNED = [
-    {
-        "name": "run_command",
-        "box": "Terminal tool",
-        "description": "Run a shell command in a sandbox and read the output — Hermes's 'Terminal' "
-        "tool. Needs a real sandbox + safety surface first.",
-    },
-    {
-        "name": "browse_web",
-        "box": "Browser tool",
-        "description": "Open a page and read/click it — Hermes's 'Browser' tool. (search_web already "
-        "covers read-only web lookups.)",
-    },
-    {
-        "name": "schedule_task",
-        "box": "Cron Job",
-        "description": "Let the agent schedule its own recurring runs. Today `make brief` + a system "
-        "cron line already does scheduled runs; this would move it in-app.",
-    },
-]
-
-
 def make_delegate_tool(settings: Settings) -> Tool:
     """The Sub-Agents box, wired for real: delegate a coding task to pi.
 
     Same honesty contract as every Protean tool — the return string says exactly
     what happened (done / failed / timed out / pi not installed), short enough
-    for the voice gateway to speak. The full pi transcript goes to the outbox.
+    for a concise chat reply. The full pi transcript goes to the outbox.
     """
 
     def delegate_task(task: str = "", cwd: str = "", timeout_seconds: int = 0) -> str:
@@ -186,27 +161,12 @@ def make_delegate_tool(settings: Settings) -> Tool:
             "required": ["task"],
         },
         fn=delegate_task,
-    )
-
-
-def _stub(name: str, description: str, box: str) -> Tool:
-    def fn(**kwargs) -> str:
-        return (
-            f"'{name}' maps to the '{box}' box on the architecture chart and isn't wired "
-            f"in yet — it's on the roadmap (coming soon). Tell the user honestly."
-        )
-
-    return Tool(
-        name=name,
-        description=f"[coming soon] {description}",
-        input_schema={"type": "object", "properties": {}},
-        fn=fn,
+        kind="cli",
+        category="development",
+        execution_note="Starts the local pi coding-agent command in a bounded subprocess.",
     )
 
 
 def make_tools(settings: Settings) -> list[Tool]:
-    """Experimental tools, registered only when PROTEAN_EXPERIMENTAL=1: the live
-    pi delegation plus the remaining skeletons."""
-    return [make_delegate_tool(settings)] + [
-        _stub(p["name"], p["description"], p["box"]) for p in PLANNED
-    ]
+    """Experimental tools, registered only when PROTEAN_EXPERIMENTAL=1."""
+    return [make_delegate_tool(settings)]

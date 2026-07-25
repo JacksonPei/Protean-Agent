@@ -134,6 +134,9 @@ def make_tools() -> list[Tool]:
                 "properties": {"days_ahead": {"type": "integer", "description": "default 7"}},
             },
             lambda days_ahead=7: read_apple_calendar(int(days_ahead)),
+            kind="cli",
+            category="productivity",
+            execution_note="Runs macOS osascript and may request Automation permission.",
         ),
         Tool(
             "read_apple_mail",
@@ -145,6 +148,9 @@ def make_tools() -> list[Tool]:
                 },
             },
             lambda hours=48: read_apple_mail(int(hours)),
+            kind="cli",
+            category="communication",
+            execution_note="Runs macOS osascript and may request Automation permission.",
         ),
         Tool(
             "create_reminder",
@@ -158,6 +164,9 @@ def make_tools() -> list[Tool]:
                 "required": ["title"],
             },
             lambda title, due="": create_reminder(title, due),
+            kind="cli",
+            category="productivity",
+            execution_note="Runs macOS osascript and may request Automation permission.",
         ),
         Tool(
             "create_note",
@@ -168,5 +177,8 @@ def make_tools() -> list[Tool]:
                 "required": ["title"],
             },
             lambda title, body="": create_note(title, body),
+            kind="cli",
+            category="productivity",
+            execution_note="Runs macOS osascript and may request Automation permission.",
         ),
     ]

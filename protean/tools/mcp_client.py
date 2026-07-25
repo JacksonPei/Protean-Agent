@@ -8,7 +8,7 @@ same task), and lets the sync loop call tools via run_coroutine_threadsafe.
 Config: PROTEAN_HOME/mcp.json
   {"servers": [{"name": "fs", "command": "npx",
                 "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
-                "env": {}}]}
+                "env": {}, "category": "file-system"}]}
 
 Each server's tools register as `<server>_<tool>` on the ToolRegistry. A server
 that fails to connect is skipped with a warning — Protean still starts.
@@ -22,7 +22,22 @@ import threading
 from contextlib import AsyncExitStack
 from pathlib import Path
 
-from protean.tools.registry import Tool
+from protean.tools.registry import Tool, ToolCategory
+
+_CATEGORIES: set[ToolCategory] = {
+    "agent",
+    "productivity",
+    "communication",
+    "search",
+    "web-scraping",
+    "design",
+    "development",
+    "database",
+    "file-system",
+    "cloud-storage",
+    "version-control",
+    "other",
+}
 
 
 class MCPBridge:
@@ -33,6 +48,7 @@ class MCPBridge:
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._stack: AsyncExitStack | None = None
         self._sessions: dict = {}
+        self.errors: dict[str, str] = {}
 
     def start(self) -> list[Tool]:
         """Connect every configured server and return their tools (as Tools)."""
@@ -40,6 +56,9 @@ class MCPBridge:
         servers = json.loads(self.config_path.read_text()).get("servers", [])
         fut = asyncio.run_coroutine_threadsafe(self._connect_all(servers), self._loop)
         listed = fut.result(self.timeout * 2)  # {server: [tool metas]}
+        server_categories = {
+            spec.get("name", ""): self._category(spec.get("category")) for spec in servers
+        }
         tools: list[Tool] = []
         for srv, metas in listed.items():
             for meta in metas:
@@ -50,9 +69,17 @@ class MCPBridge:
                         input_schema=meta.get("inputSchema")
                         or {"type": "object", "properties": {}},
                         fn=(lambda srv=srv, tname=meta["name"], **kw: self.call(srv, tname, kw)),
+                        kind="mcp",
+                        category=server_categories.get(srv, "other"),
+                        execution_note=f"Provided by MCP server '{srv}'.",
                     )
                 )
         return tools
+
+    @staticmethod
+    def _category(value: object) -> ToolCategory:
+        """Use declared server metadata; never infer a category from a tool name."""
+        return value if isinstance(value, str) and value in _CATEGORIES else "other"
 
     async def _connect_all(self, servers) -> dict:
         from mcp import ClientSession, StdioServerParameters
@@ -76,7 +103,9 @@ class MCPBridge:
                     for t in tools
                 ]
             except Exception as exc:  # one bad server shouldn't stop the rest
-                print(f"MCP server '{name}' failed to connect: {exc}")
+                detail = str(exc)
+                self.errors[name] = detail
+                print(f"MCP server '{name}' failed to connect: {detail}")
         return listed
 
     def call(self, server: str, tool: str, args: dict) -> str:

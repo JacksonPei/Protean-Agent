@@ -7,8 +7,13 @@
 // releases the edit lock — else the render guard keeps showing the OLD state
 // (live bug: "Current:" card stayed on kimi after switching) — clears the stale
 // catalog, and re-fetches. Returns the response so callers show their own status.
-async function applyModel({provider, model, small_model, keys = {}}){
-  const r = await postJSON("/api/settings", {provider, model, small_model, keys});
+async function applyModel({provider, model, small_model, loop_thinking, small_model_thinking, keys = {}}){
+  const st = (D && D.settings) || {};
+  const r = await postJSON("/api/settings", {
+    provider, model, small_model, keys,
+    loop_thinking: loop_thinking ?? !!st.loop_thinking,
+    small_model_thinking: small_model_thinking ?? !!st.small_model_thinking,
+  });
   if (!r.error){ editing = false; modelCatalog = null; await refresh(); }
   return r;
 }
@@ -16,10 +21,18 @@ async function saveSettings(){
   const provider = document.getElementById("set-provider").value;
   const model = document.getElementById("set-model").value.trim();
   const small_model = (document.getElementById("set-small-model")?.value || "").trim();
+  const loopThinkingInput = document.getElementById("set-loop-thinking");
+  const smallModelThinkingInput = document.getElementById("set-small-model-thinking");
   const keys = {};
   document.querySelectorAll("[data-key]").forEach(i => { if(i.value.trim()) keys[i.dataset.key] = i.value.trim(); });
   document.getElementById("set-msg").textContent = "switching…";
-  const r = await applyModel({provider, model, small_model, keys});
+  // Thinking is a Yunwu-only control. When its fields are intentionally not
+  // rendered for another provider, leave the stored compatibility settings
+  // untouched instead of accidentally overwriting both to false.
+  const thinking = provider === "yunwu" && loopThinkingInput && smallModelThinkingInput
+    ? {loop_thinking: loopThinkingInput.checked, small_model_thinking: smallModelThinkingInput.checked}
+    : {};
+  const r = await applyModel({provider, model, small_model, keys, ...thinking});
   document.getElementById("set-msg").textContent = r.error ? ("Error: "+r.error) : "Switched to "+r.provider+" — live now.";
 }
 function markEditing(){ editing = true; }
@@ -73,6 +86,11 @@ async function loadModelList(provider){
 function updateProviderSettings(provider){
   document.querySelectorAll("[data-provider-key]").forEach(field => {
     field.style.display = field.dataset.providerKey === provider ? "flex" : "none";
+  });
+  // The Settings view stays mounted while the provider select changes, so
+  // toggle Yunwu-only controls here instead of waiting for a full re-render.
+  document.querySelectorAll("[data-yunwu-thinking]").forEach(field => {
+    field.style.display = provider === "yunwu" ? "" : "none";
   });
   loadModelList(provider);
 }

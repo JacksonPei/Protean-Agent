@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from evals.helpers import ScriptedClient, make_protean, response, text_block, tool_block
+from tests.helpers import ScriptedClient, make_protean, response, text_block, tool_block
 
 
 def test_turn_meta_is_saved_with_gate_and_iterations(tmp_path):

@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from evals.helpers import ScriptedClient, make_protean, response, text_block, tool_block
 from protean.config import Settings
 from protean.tools import experimental
+from tests.helpers import ScriptedClient, make_protean, response, text_block, tool_block
 
 
 @pytest.fixture(autouse=True)
@@ -129,4 +129,3 @@ def test_experimental_flag_gates_registration(tmp_path, monkeypatch):
     monkeypatch.setenv("PROTEAN_EXPERIMENTAL", "1")
     app_on = make_protean(tmp_path / "on", client=ScriptedClient([]))
     assert "delegate_task" in app_on.tools._tools
-    assert "run_command" in app_on.tools._tools  # skeletons still registered

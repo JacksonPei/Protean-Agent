@@ -124,6 +124,40 @@ def test_yunwu_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_p
     assert models.PROVIDERS["yunwu"].default_pair() == ["deepseek-v4-pro", "deepseek-v4-flash"]
 
 
+def test_yunwu_thinking_toggle_is_sent_in_openai_compatible_request():
+    """Yunwu requires its non-standard thinking field in the JSON body.
+
+    The OpenAI Python SDK accepts provider extensions through `extra_body`,
+    which serializes to {"thinking": {"type": "enabled"|"disabled"}}.
+    """
+    client = models.OpenAICompatClient.__new__(models.OpenAICompatClient)
+    client.supports_native_thinking = True
+    captured = []
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=[]))],
+        usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
+    )
+    client._call = lambda kwargs, **extra: (captured.append(extra), response)[1]
+
+    client._create(
+        model="deepseek-v4-flash",
+        messages=[{"role": "user", "content": "hi"}],
+        max_tokens=10,
+        thinking=False,
+    )
+    client._create(
+        model="deepseek-v4-flash",
+        messages=[{"role": "user", "content": "hi"}],
+        max_tokens=10,
+        thinking=True,
+    )
+
+    assert captured == [
+        {"extra_body": {"thinking": {"type": "disabled"}}},
+        {"extra_body": {"thinking": {"type": "enabled"}}},
+    ]
+
+
 def test_minimax_provider_uses_expected_key_endpoint_and_models(monkeypatch, tmp_path):
     captured = {}
 

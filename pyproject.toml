@@ -13,8 +13,8 @@ dependencies = [
 ]
 
 [project.scripts]
-# Branded CLI: `protean-agent dashboard`, `protean-agent voice`, or
-# `protean-agent` to chat. `protean` is the short alias.
+# Branded CLI: `protean-agent dashboard` or `protean-agent` to chat.
+# `protean` is the short alias.
 protean-agent = "protean.__main__:main"
 protean = "protean.__main__:main"
 
@@ -29,23 +29,6 @@ tracing = [
     "arize-phoenix>=7.0",
     "opentelemetry-sdk>=1.27",
     "opentelemetry-exporter-otlp>=1.27",
-]
-# Optional gateway: message your laptop from your phone
-telegram = [
-    "python-telegram-bot>=21.0",
-]
-# Optional gateway: talk to your laptop. TTS uses macOS `say` by default;
-# for the neural British voice: pip install kokoro soundfile (pulls torch).
-voice = [
-    "faster-whisper>=1.0",
-    "sounddevice>=0.4",
-]
-# The beautiful neural voice (Kokoro-82M, Apache-2.0): British butler, fully
-# local/offline. Heavier — pulls torch (~2GB). `uv pip install '.[voice-neural]'`
-# and Protean auto-detects it; no env var needed.
-voice-neural = [
-    "kokoro>=0.9",
-    "soundfile>=0.12",
 ]
 # Optional semantic-memory upgrade path: Supabase pgvector
 supabase = [

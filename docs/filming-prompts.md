@@ -56,12 +56,12 @@ Book a catch-up with Alex on Friday
 ## Act 3 — multi-tool showcase
 
 ```
-Build me a Kanto starter team around Pikachu: search current competitive picks for a balanced six, remember that Pikachu is my starter, and schedule two team-training sessions this week
+Remember that I'm vegetarian, then book dinner with Sam this Thursday at 7pm
 ```
 ```
-Search for the result of the Spain vs Argentina World Cup final, remember who won, and draft a message to Raj about watching the highlights together
+Check my calendar for a free 30 minutes this afternoon and schedule a short walk
 ```
-> Each needs 3+ tool calls: search + remember + schedule/message.
+> These show multi-step memory and scheduling workflows.
 
 ## Act 4 — the reveal
 

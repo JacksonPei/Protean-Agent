@@ -17,7 +17,7 @@ from protean.tools import build_registry
 
 class Protean:
     def __init__(self, settings: Settings | None = None, client=None, conn=None):
-        # `client` and `conn` are injectable: evals swap in a scripted model,
+        # `client` and `conn` are injectable: tests swap in a scripted model,
         # the dashboard injects a cross-thread connection. Same seam either way.
         self.settings = settings or load_settings()
         self.settings.ensure_home()
@@ -47,24 +47,32 @@ class Protean:
         stream: bool = False,
     ) -> LoopResult:
         """One full turn: assemble working memory → run the loop → persist.
-        `source` tags which gateway the message arrived through (cli / voice /
-        telegram / dashboard), so the unified chat can show its origin.
+        `source` tags which gateway the message arrived through (cli or
+        dashboard), so the unified chat can show its origin.
         `stream=True` streams the reply text token by token to the observer.
         Everything that happens is both shown (observer) and recorded (tracer)."""
         # capture the gate decision as it flows by, so we can persist it with
         # the turn (the reopened-thread telemetry the dashboard shows live)
         import time
+        import uuid
 
-        captured: dict = {}
+        captured: dict = {"tokens_in": 0, "tokens_out": 0, "first_token_at": None}
+        run_id = uuid.uuid4().hex
 
         def _capture(kind, ev):
             if kind == "gate":
                 captured["gate"] = {"decision": ev.get("decision"), "reason": ev.get("reason")}
+            elif kind == "llm":
+                usage = ev.get("usage", {})
+                captured["tokens_in"] += usage.get("in", 0)
+                captured["tokens_out"] += usage.get("out", 0)
+            elif kind == "text" and captured["first_token_at"] is None:
+                captured["first_token_at"] = time.perf_counter()
 
         notify = compose(observer, self.tracer.event, _capture)
         t0 = time.perf_counter()
 
-        with self.tracer.turn(user_message):
+        with self.tracer.turn(user_message, run_id=run_id):
             system = self.session.build_system(user_message, notify=notify)
             # Working memory is a bounded window: only the last N turns (2 rows
             # each) enter the prompt, so context/cost/latency stay flat no matter
@@ -73,17 +81,48 @@ class Protean:
             window = self.settings.history_turns * 2
             messages = self.session.history[-window:] + [{"role": "user", "content": user_message}]
 
-            result = run_loop(
-                client=self.client,
-                model=self.settings.model,
-                system=system,
-                messages=messages,
-                tools=self.tools,
-                max_iterations=self.settings.max_iterations,
-                max_tokens=self.settings.max_tokens,
-                observer=notify,
-                stream=stream,
-            )
+            try:
+                result = run_loop(
+                    client=self.client,
+                    model=self.settings.model,
+                    system=system,
+                    messages=messages,
+                    tools=self.tools,
+                    max_iterations=self.settings.max_iterations,
+                    max_tokens=self.settings.max_tokens,
+                    observer=notify,
+                    stream=stream,
+                    thinking=self.settings.loop_thinking,
+                )
+            except Exception as exc:
+                # A failed real run is still an online-evaluation data point:
+                # otherwise the Error-rate denominator would hide failures.
+                failed_latency_ms = int((time.perf_counter() - t0) * 1000)
+                self.tracer.event("error", {"kind": type(exc).__name__, "message": str(exc)[:240]})
+                self.tracer.end_turn("", 0, run_id=run_id, latency_ms=failed_latency_ms)
+                try:
+                    from protean.ops.trajectory_eval import evaluate_run
+
+                    evaluate_run(
+                        home=self.settings.home,
+                        run_id=run_id,
+                        session_id=self.session.session_id,
+                        source=source,
+                        message=user_message,
+                        reply="",
+                        provider=self.settings.provider,
+                        model=self.settings.model,
+                        tool_calls=[],
+                        iterations=0,
+                        latency_ms=failed_latency_ms,
+                        ttft_ms=None,
+                        tokens_in=captured["tokens_in"],
+                        tokens_out=captured["tokens_out"],
+                        run_error=type(exc).__name__,
+                    )
+                except Exception:
+                    pass
+                raise
 
             def _status(out: str) -> str:
                 low = (out or "").lower()
@@ -93,10 +132,20 @@ class Protean:
                     else "ok"
                 )
 
+            latency_ms = int((time.perf_counter() - t0) * 1000)
+            ttft_ms = (
+                int((captured["first_token_at"] - t0) * 1000)
+                if captured["first_token_at"] is not None
+                else None
+            )
             meta = {
+                "run_id": run_id,
                 "gate": captured.get("gate"),
                 "iterations": result.iterations,
-                "latency_ms": int((time.perf_counter() - t0) * 1000),
+                "latency_ms": latency_ms,
+                "ttft_ms": ttft_ms,
+                "tokens_in": captured["tokens_in"],
+                "tokens_out": captured["tokens_out"],
                 "tools": [
                     {"tool": c["tool"], "status": _status(c["output"])} for c in result.tool_calls
                 ],
@@ -112,5 +161,43 @@ class Protean:
                 self.memory.maybe_consolidate(notify=notify)
                 self.memory.export_markdown()  # keep MEMORY.md in sync
 
-        self.tracer.end_turn(result.reply, result.iterations)
+        self.tracer.end_turn(
+            result.reply,
+            result.iterations,
+            run_id=run_id,
+            latency_ms=latency_ms,
+            ttft_ms=ttft_ms,
+            tokens_in=captured["tokens_in"],
+            tokens_out=captured["tokens_out"],
+        )
+        # Online trajectory evaluation is evidence-first and best-effort.  It
+        # records a separate outcome after the reply, never blocks the user.
+        try:
+            from protean.ops.trajectory_eval import evaluate_run
+
+            evaluate_run(
+                home=self.settings.home,
+                run_id=run_id,
+                session_id=self.session.session_id,
+                source=source,
+                message=user_message,
+                reply=result.reply,
+                provider=self.settings.provider,
+                model=self.settings.model,
+                tool_calls=result.tool_calls,
+                iterations=result.iterations,
+                latency_ms=latency_ms,
+                ttft_ms=ttft_ms,
+                tokens_in=captured["tokens_in"],
+                tokens_out=captured["tokens_out"],
+            )
+        except Exception:
+            pass
+        # Gateways use these durable, per-run measurements for their UI and
+        # feedback control. LoopResult intentionally remains a small carrier.
+        result.run_id = run_id
+        result.ttft_ms = ttft_ms
+        result.latency_ms = latency_ms
+        result.tokens_in = captured["tokens_in"]
+        result.tokens_out = captured["tokens_out"]
         return result

@@ -51,9 +51,9 @@ def test_multi_tool_minimum_enforced():
     ok, why = shootout.check_case(case, only_one)
     assert not ok and "wanted >= 3" in why
     full = calls(
-        ("search_web", {"query": "kanto team"}),
         ("save_note", {"content": "Pikachu is the starter"}),
         ("create_event", {"title": "training"}),
+        ("create_event", {"title": "training review"}),
     )
     assert shootout.check_case(case, full)[0]
 
@@ -77,4 +77,4 @@ def test_markdown_report_math():
 
 def test_dataset_has_the_demo_beats():
     ids = [c["id"] for c in shootout.DATASET]
-    assert "pokemon-team" in ids and "worldcup-final" in ids
+    assert "remember-and-book" in ids and "exact-count-sessions" in ids

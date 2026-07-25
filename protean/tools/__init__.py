@@ -1,4 +1,4 @@
-"""The agent's tools. Flagship-task tools (calendar/notes/messages), memory
+"""The agent's tools. Flagship-task tools (calendar/notes), memory
 self-management (manage_memory/update_soul/create_skill), and opt-in adapters:
 Apple ecosystem (PROTEAN_APPLE_TOOLS=1) and MCP servers (.protean/mcp.json)."""
 
@@ -8,7 +8,7 @@ import os
 import sqlite3
 
 from protean.config import Settings
-from protean.tools import calendar, memory_admin, messages, notes, search
+from protean.tools import calendar, memory_admin, notes
 from protean.tools.registry import ToolRegistry
 
 
@@ -19,10 +19,6 @@ def build_registry(conn: sqlite3.Connection, settings: Settings, memory=None) ->
     )
     registry.register(calendar.make_list_tool(conn))  # read side: "what's on my calendar?"
     registry.register(notes.make_tool(conn))
-    registry.register(messages.make_tool(settings.home))
-    # Web search — pairs with create_event for the multi-tool loop demo
-    # ("find the World Cup games left and add them to my calendar").
-    registry.register(search.make_tool())
 
     # Memory self-management — the agent can correct/forget memory, learn rules,
     # and author its own skills (feels like a personal agent, not a black box).

@@ -48,6 +48,7 @@ def run_loop(
     max_tokens: int = 2048,
     observer: Observer | None = None,
     stream: bool = False,
+    thinking: bool = False,
 ) -> LoopResult:
     """Run one agent turn. `messages` is mutated in place — after the call it
     contains the full working memory of the turn (assistant thoughts, tool
@@ -59,6 +60,10 @@ def run_loop(
     notify = observer or (lambda kind, ev: None)
     result = LoopResult(reply="")
     can_stream = stream and hasattr(client.messages, "stream")
+    # Only adapters that explicitly advertise native support receive this
+    # non-standard argument.  Yunwu maps it to the OpenAI-compatible request
+    # body `thinking: {type: enabled|disabled}`.
+    thinking_kw = {"thinking": thinking} if getattr(client, "supports_native_thinking", False) else {}
 
     for iteration in range(1, max_iterations + 1):
         result.iterations = iteration
@@ -73,6 +78,7 @@ def run_loop(
                     messages=messages,
                     tools=tools.schemas(),
                     max_tokens=max_tokens,
+                    **thinking_kw,
                 ) as s:
                     for delta in s.text_stream:
                         notify("text", {"delta": delta})
@@ -86,6 +92,7 @@ def run_loop(
                 messages=messages,
                 tools=tools.schemas(),
                 max_tokens=max_tokens,
+                **thinking_kw,
             )
         notify(
             "llm",

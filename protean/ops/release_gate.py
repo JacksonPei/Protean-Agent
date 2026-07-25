@@ -29,7 +29,7 @@ def run(suite: str) -> tuple[int, dict]:
     from the -q summary line — zero extra deps; 0/0 on a miss is honest."""
     print(f"\n=== {suite} ===")
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", str(REPO / "evals" / suite)],
+        [sys.executable, "-m", "pytest", "-q", str(REPO / "tests" / suite)],
         cwd=REPO,
         capture_output=True,
         text=True,
@@ -66,21 +66,21 @@ def report(deterministic: str, judge: str, suites: dict | None = None) -> None:
 
 def main() -> None:
     suites = {}
-    code, suites["deterministic"] = run("deterministic")
+    code, suites["deterministic"] = run("regression")
     if code:
         report("fail", "not run", suites)
         print("\nGATE CLOSED — deterministic evals failed. Fix before releasing.")
         sys.exit(1)
 
     # judge needs the ACTIVE provider's key (anthropic, openrouter, ...), same
-    # rule as evals/helpers.HAS_KEY
+    # rule as tests/helpers.HAS_KEY
     from protean.config import load_settings
     from protean.loop.models import PROVIDERS
 
     settings = load_settings()
     provider = PROVIDERS.get(settings.provider)
     if settings.api_key or (provider and os.getenv(provider.key_env)):
-        code, suites["judge"] = run("judge")
+        code, suites["judge"] = run("live/test_response_quality.py")
         if code:
             report("pass", "fail", suites)
             print("\nGATE CLOSED — judge scores below threshold.")

@@ -26,6 +26,16 @@ class Settings:
     model: str = field(default_factory=lambda: os.getenv("PROTEAN_MODEL", ""))
     # Cheap model used by the retrieval gate and the consolidation summarizer.
     small_model: str = field(default_factory=lambda: os.getenv("PROTEAN_SMALL_MODEL", ""))
+    # Thinking controls. Yunwu maps these to its native OpenAI-compatible
+    # `thinking.type` request field; other providers retain the private
+    # reasoning prompt as a portable fallback.
+    loop_thinking: bool = field(
+        default_factory=lambda: os.getenv("PROTEAN_LOOP_THINKING", "") in ("1", "true", "yes")
+    )
+    small_model_thinking: bool = field(
+        default_factory=lambda: os.getenv("PROTEAN_SMALL_MODEL_THINKING", "")
+        in ("1", "true", "yes")
+    )
 
     # --- Home: where Protean keeps its state (memory DB, calendar, outbox, traces).
     # Defaults to ./.protean next to where you run it, so you can open every file
@@ -45,8 +55,8 @@ class Settings:
     # Working memory is a SLIDING WINDOW (like context RAM): only the last N
     # turns go into the prompt. Older turns aren't lost — they're in state.db,
     # distilled into facts by consolidation, and pulled back by the retrieval
-    # gate when relevant. Without this cap a long thread (esp. the always-on
-    # Telegram session) resends its whole history every turn until it explodes.
+    # gate when relevant. Without this cap a long thread resends its whole
+    # history every turn until it explodes.
     history_turns: int = field(
         default_factory=lambda: int(os.getenv("PROTEAN_HISTORY_TURNS", "12"))
     )
@@ -81,9 +91,6 @@ class Settings:
     experimental: bool = field(
         default_factory=lambda: os.getenv("PROTEAN_EXPERIMENTAL", "") in ("1", "true", "yes")
     )
-
-    # --- Optional gateway
-    telegram_token: str = field(default_factory=lambda: os.getenv("TELEGRAM_BOT_TOKEN", ""))
 
     # --- Tracing (JSONL always; OTel exports if an endpoint is set)
     otel_endpoint: str = field(default_factory=lambda: os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", ""))

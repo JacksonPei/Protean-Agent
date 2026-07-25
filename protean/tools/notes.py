@@ -40,4 +40,6 @@ def make_tool(conn: sqlite3.Connection) -> Tool:
             "required": ["subject", "content"],
         },
         fn=save_note,
+        kind="function",
+        category="agent",
     )

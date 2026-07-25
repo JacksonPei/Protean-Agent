@@ -91,6 +91,8 @@ def make_manage_memory_tool(memory) -> Tool:
             "required": ["action"],
         },
         fn=manage_memory,
+        kind="function",
+        category="agent",
     )
 
 
@@ -126,6 +128,8 @@ def make_update_soul_tool(settings) -> Tool:
             "required": ["rule"],
         },
         fn=update_soul,
+        kind="function",
+        category="agent",
     )
 
 
@@ -169,4 +173,6 @@ def make_create_skill_tool(settings, memory) -> Tool:
             "required": ["name", "description", "body"],
         },
         fn=create_skill,
+        kind="function",
+        category="agent",
     )

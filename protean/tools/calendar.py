@@ -188,6 +188,9 @@ def make_tool(conn: sqlite3.Connection, home: Path, apple_calendar: bool = False
             "required": ["title", "start"],
         },
         fn=create_event,
+        kind="function",
+        category="productivity",
+        execution_note="Writes the local calendar and ICS file; Apple Calendar sync is optional.",
     )
 
 
@@ -243,4 +246,6 @@ def make_list_tool(conn: sqlite3.Connection) -> Tool:
             "required": [],
         },
         fn=list_events,
+        kind="function",
+        category="productivity",
     )

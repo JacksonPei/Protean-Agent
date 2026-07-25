@@ -1,8 +1,7 @@
 """CLI gateway — the zero-setup way to talk to your Protean.
 
 The Gateway Interface box: a gateway only moves text in and out; everything
-interesting happens in the loop. The Telegram gateway is the same ~60 lines
-with polling instead of input().
+interesting happens in the loop.
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
     python scripts/shootout.py kimi:kimi-k3 anthropic:claude-opus-4-8
     make shootout RUNS="kimi:kimi-k3 anthropic:claude-opus-4-8"
 
-For each provider:model pair this runs every case in evals/dataset.jsonl through
+For each provider:model pair this runs every case in tests/benchmarks/agentic_cases.jsonl through
 a REAL Protean (fresh isolated home per run, your keys from .env) and scores it the
 same deterministic way the live eval tier does: did the right tool fire, with
 the right arguments — 0 or 1, no judge involved. Alongside correctness it
@@ -142,7 +142,7 @@ def markdown(results: list[dict]) -> str:
         "so a rate beats a coin flip. Same agent, same tasks, keys from your own "
         '.env — re-run with: `make shootout RUNS="..."`. Costs are estimates '
         "(tokens x list price; cache discounts not modeled). Pass = deterministic "
-        "tool-behavior checks from evals/dataset.jsonl."
+        "tool-behavior checks from tests/benchmarks/agentic_cases.jsonl."
     )
     return "\n".join(lines)
 
@@ -191,7 +191,7 @@ def main() -> None:
     parser.add_argument(
         "--coding",
         action="store_true",
-        help="run the CODING battery (evals/coding.jsonl) via pi per model, "
+        help="run the CODING battery (tests/benchmarks/coding_cases.jsonl) via pi per model, "
         "scored by each task's verify command",
     )
     args = parser.parse_args()

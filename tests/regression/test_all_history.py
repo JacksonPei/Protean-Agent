@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import json
 
-from evals.helpers import ScriptedClient, make_protean
 from protean.ops.dashboard import _thread_history, session_action
+from tests.helpers import ScriptedClient, make_protean
 
 
 def _seed(app, session_id, user, assistant):

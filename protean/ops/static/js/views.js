@@ -3,7 +3,7 @@
 // step, no modules). Load order + rules: static/README.md.
 
 // --- sub-tabs: keep long pages short by splitting them into hash-routed tabs
-// (#memory/semantic, #database/facts). Each tab is a plain link, so it's
+// (#memory/semantic, #memory/database/facts). Each tab is a plain link, so it's
 // bookmarkable and the architecture cards can deep-link straight to one.
 function subtabBar(view, tabs, active){
   return `<div class="subtabs">${tabs.map(([key,label,n]) =>
@@ -60,32 +60,25 @@ async function runQuery(){
 }
 
 // --- Memory sub-tabs. Memory is the friendly, per-pillar view of what persists;
-// the Data tab shows the SAME rows as raw SQLite tables (see the explainer).
+// its Database view shows the SAME rows as raw SQLite tables (see the explainer).
 function memOverview(d){
   const s = d.stats;
   const pillars = [
-    ["Semantic","semantic",d.facts.length+" facts","durable, distilled facts about you and your people"],
-    ["Episodic","episodic",d.episodes.length+" episodes","one dated summary per consolidation — stays small on purpose"],
-    ["Procedural","skills",d.skills.length+" skills","SKILL.md files loaded only when relevant — how to act"],
+    ["Semantic","semantic",d.facts.length+" facts","durable, distilled facts about you"],
+    ["Episodic","episodic",d.episodes.length+" summaries","raw conversation is in chat_log; this section shows LLM-generated summaries"],
+    ["Procedural","skills",d.skills.length+" skills","SKILL.md files loaded only when relevant"],
   ].map(([t,sub,n,desc]) => `<div class="box" style="min-width:0" onclick="location.hash='memory/${sub}'">
       <b>${t} <span class="meta" style="font-weight:400">· ${n}</span></b><span>${desc}</span></div>`).join("");
-  return `<div class="card" style="border-color:var(--accent);background:var(--accent-soft)">
-      <b>Memory vs Database — two views of one file.</b>
-      <div class="r">This tab is the curated, per-pillar view of what Protean remembers. The
-      <a class="reveal" onclick="location.hash='database'">Database tab</a> shows the exact same
-      thing as raw SQLite tables (plus the FTS5 keyword index). Same
-      <code>.protean/state.db</code> — different altitude.
-      <br><br>Some assistants (Hermes) keep memory as a single <code>MEMORY.md</code> file. Protean keeps
-      the queryable source in <code>state.db</code> (facts + episodes, FTS5-searchable) <b>and</b> writes a
-      human-readable ${reveal("MEMORY.md","MEMORY.md")} mirror after every turn — so you get both: a real file
-      you can open, backed by a sturdy database.</div></div>
-    <h2>The three pillars</h2>
+  return `<div class="overview-intro"><b>Memory is Protean's persistent context system.</b>
+      It keeps information beyond the active chat, consolidates conversations into durable facts, and retrieves
+      relevant context for a new request. The original conversation remains in <code>chat_log</code>; use
+      <a class="reveal" onclick="location.hash='memory/database'">Database</a> when you need to inspect the
+      underlying SQLite rows, FTS5 index, or run a read-only query.</div>
+    <h2>The three parts</h2>
     <div class="tiles" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${pillars}</div>
     <h2>Retrieval gate — does this turn even need memory?</h2>${gateSplit(s)}
-    <div class="meta" style="margin-top:8px">A cheap model decides <b>if</b> a turn needs memory at all, before any lookup —
-      this is memory <i>retrieval</i>, the hero decision. (The Ops tab charts the same skip/retrieve
-      numbers as an operational metric; the decision itself is memory's.)</div>
-    <div class="meta" style="margin-top:14px">Files: ${reveal("state.db","state.db")} · ${reveal("MEMORY.md","MEMORY.md")} · ${reveal("SOUL.md","SOUL.md")} · ${reveal("skills","skills/")}</div>`;
+    <div class="meta" style="margin-top:8px">Before searching, a small model decides whether the message is likely to benefit
+      from saved memory. Skipping unrelated requests keeps the response focused and avoids an unnecessary lookup.</div>`;
 }
 function memSemantic(d){
   let h = `<div class="meta" style="margin-bottom:12px">Durable facts distilled from what you tell Protean —
@@ -100,11 +93,11 @@ function memSemantic(d){
   return h;
 }
 function memEpisodic(d){
-  let h = `<div class="card" style="background:var(--accent-soft);border-color:var(--line2)">
-    <b>Why is this small?</b> <span class="r">Episodic memory holds one <i>distilled</i> summary per
-    consolidation, not every message. The raw, blow-by-blow conversation lives in the
-    <a class="reveal" onclick="location.hash='database/chat_log'"><code>chat_log</code> table</a>
-    (the big one) on the Database tab — episodes are its highlights.</span></div>`;
+  let h = `<div class="overview-intro"><b>Two layers of conversation are retained.</b>
+    The original user and assistant messages are stored in the
+    <a class="reveal" onclick="location.hash='memory/database/chat_log'"><code>chat_log</code> table</a>.
+    After consolidation, the small LLM creates a summary in <code>episodes</code>.
+    This view shows those summaries; use Memory ▸ Database ▸ <code>chat_log</code> to inspect the original turns.</div>`;
   h += `<div class="card" style="padding:4px 8px"><table><tr><th>date</th><th>episode</th><th></th></tr>${
     d.episodes.map(e => `<tr><td class="meta">${esc(e.happened_at)}</td><td>${esc(e.summary)}</td>
       <td><a class="reveal del" onclick="delMem('delete_episode',${e.id})">delete</a></td></tr>`).join("")}</table></div>`;
@@ -112,8 +105,9 @@ function memEpisodic(d){
 }
 function memSkills(d){
   let h = `<div class="meta" style="margin-bottom:12px">Procedural memory — markdown instructions loaded
-    only when a message matches. Add your own three ways: teach Protean in chat (it calls
-    <code>create_skill</code>), edit a skill below, or drop a <code>SKILL.md</code> into ${reveal("skills","the skills folder")}.</div>`;
+    only when a message matches. To add a project skill, create
+    <code>skills/&lt;skill-name&gt;/SKILL.md</code>. User-specific skills belong in
+    <code>.protean/skills/&lt;skill-name&gt;/SKILL.md</code>.</div>`;
   h += d.skills.map((sk,i) => {
     const full = `---
 name: ${sk.name}
@@ -142,10 +136,10 @@ function memSoul(d){
 }
 function memConsolidation(d){
   const distilled = d.facts.filter(f => f.source==="consolidation");
-  let h = `<div class="card"><b>How it works.</b> <span class="r">Every ${d.consolidate_every} exchanges,
-    a cheap model reads the unconsolidated ${"<code>chat_log</code>"} and distills it into durable
-    <b>facts</b> (semantic) plus one <b>episode</b> (episodic). Batching keeps it cheap and gives the
-    summarizer enough context to pick what's worth keeping.</span></div>`;
+  let h = `<div class="overview-intro"><b>Consolidation turns recent conversation into long-term memory.</b>
+    Every ${d.consolidate_every} exchanges, a small model reads the unconsolidated <code>chat_log</code> and
+    extracts durable <b>facts</b> (semantic memory) plus one <b>summary</b> (episodic memory). Batching gives
+    the model enough context to decide what is worth keeping.</div>`;
   h += `<div class="tiles" style="margin-top:12px">
     <div class="tile"><b>${d.chat_pending}</b><span>messages queued</span></div>
     <div class="tile"><b>${d.consolidate_every*2}</b><span>trigger threshold</span></div>
@@ -154,60 +148,123 @@ function memConsolidation(d){
   h += `<h2>Facts it distilled</h2>`;
   h += table(["subject","fact","when"], distilled.map(f =>
     `<tr><td><code>${esc(f.subject)}</code></td><td>${esc(f.content)}</td><td class="meta">${esc((f.created_at||"").slice(0,10))}</td></tr>`));
-  h += `<div class="meta" style="margin-top:10px">This is a memory operation, shown here. Each run is also
-    <a class="reveal" onclick="location.hash='ops'">traced</a> (Ops) and can be scored by the judge evals.</div>`;
+  h += `<div class="meta" style="margin-top:10px">This is a memory operation, shown here. Each run is recorded
+    in the local trace history and can be assessed by online trajectory evaluation.</div>`;
   return h;
 }
 
 // Tools ▸ Results: the artifacts tool calls produced (kept distinct from the
 // tools themselves — the old tab conflated capability with output).
 function toolsResults(d){
-  let h = `<div class="meta" style="margin-bottom:10px">What tool calls actually wrote. These are results, not the tools.</div>`;
-  h += `<h2>Calendar events <span class="meta" style="font-weight:400">· from create_event</span></h2>`;
+  let h = `<h2>Calendar events <span class="meta" style="font-weight:400">· from create_event</span></h2>`;
   h += table(["event","start","end","with"], d.calendar.map(e =>
     `<tr><td>${esc(e.title)}</td><td class="meta">${esc(e.start)}</td><td class="meta">${esc(e.end)}</td><td>${esc(e.attendees)}</td></tr>`));
   h += `<div class="meta" style="margin-bottom:16px">also written to <code>calendar.ics</code> — ${reveal("calendar.ics","reveal calendar.ics in Finder")} (double-click to import into Calendar.app)</div>`;
-  h += `<h2>Outbox — drafted messages <span style="font-weight:400;text-transform:none;letter-spacing:0">· ${reveal("outbox","open the outbox folder")}</span></h2>`;
-  h += d.outbox.length ? d.outbox.map(o=>`<div class="card"><span class="u">${esc(o.name)}</span><div class="r">${esc(o.text)}</div></div>`).join("")
-                       : `<div class="card empty">no drafted messages</div>`;
   return h;
 }
-// Tools ▸ MCP: external connectors. Shows live status + a copy-paste config so
-// anyone can plug in their own server (scalable, not a one-off).
+// Tools ▸ MCP: describe external-tool availability in plain language. MCP is
+// supporting technical context, not the headline a user has to decipher.
 function toolsMCP(t){
-  const m = t.mcp;
-  let h = `<div class="card ${m.configured?"":""}" style="border-color:${m.live?"var(--good)":"var(--line2)"}">
-    <b>Model Context Protocol${m.live?" — connected":m.configured?" — configured":" — not set up"}.</b>
-    <div class="r">MCP lets Protean borrow tools from any external server (files, GitHub, a database, …),
-    namespaced <code>&lt;server&gt;_&lt;tool&gt;</code>. ${m.configured
-      ? `Configured servers: ${m.servers.map(s=>`<code>${esc(s)}</code>`).join(" ")}${m.live?"":" — start a chat to connect them."}`
-      : "None configured yet."}</div></div>`;
-  h += `<h2>Connect one (30 seconds)</h2><div class="card">
-    <div class="meta">1 — install the extra: <code>pip install -e '.[mcp]'</code></div>
-    <div class="meta" style="margin-top:6px">2 — create ${reveal("","the .protean folder")}<code>/mcp.json</code>:</div>
-    <pre style="font-family:var(--mono);font-size:11.5px;color:var(--ink2);white-space:pre-wrap;margin-top:8px">{"servers": [
-  {"name": "fs", "command": "npx",
-   "args": ["-y", "@modelcontextprotocol/server-filesystem", "${esc(D&&D.home||"")}"]}
-]}</pre>
-    <div class="meta" style="margin-top:8px">3 — restart the dashboard. The server's tools appear above under
-      <a class="reveal" onclick="location.hash='tools/available'">Available ▸ MCP servers</a>, callable in chat.</div></div>`;
-  h += `<div class="meta" style="margin-top:12px">The same pattern scales: any MCP server (yours or a vendor's)
-    plugs in the same way — no code changes to Protean. Skills work the same way — drop a <code>SKILL.md</code>
-    in ${reveal("skills","skills/")}.</div>`;
+  const m = t.mcp || {configured:false, servers:[], live:false, discovered:false, errors:[]};
+  const tools = (t.catalog || []).filter(c => c.kind === "mcp");
+  const hasErrors = (m.errors || []).length > 0;
+  const source = (m.servers || []).length ? m.servers.map(esc).join(", ") : "—";
+  let tone, badge, heading, connection, explainer;
+  if (hasErrors) {
+    tone = "issue"; badge = "Needs attention"; heading = "External tool connection needs attention";
+    connection = "Connection problem";
+    explainer = tools.length
+      ? "Some external tools are available. Review the errors below to restore the rest."
+      : "No available tools were found. Review the errors below and try again.";
+  } else if (m.live) {
+    tone = "live"; badge = "In use"; heading = "External tools connected";
+    connection = "Used by the Agent";
+    explainer = "These tools are connected to the current Agent and can be called in chat.";
+  } else if (m.discovered && tools.length) {
+    tone = "ready"; badge = "Ready"; heading = `${tools.length} external tools available`;
+    connection = "Tools confirmed available";
+    explainer = "Dashboard confirmed these tools are available. Create an Agent to call them in chat.";
+  } else if (m.configured) {
+    tone = "waiting"; badge = "Awaiting connection"; heading = "External tools awaiting connection";
+    connection = "Configuration saved";
+    explainer = "External tool configuration was found, but no available tools have been read yet.";
+  } else {
+    tone = "empty"; badge = "Not added"; heading = "No external tools added";
+    connection = "Not configured";
+    explainer = "Once added, external tools appear here and can be called in chat.";
+  }
+  let h = `<section class="connector-status ${tone}">
+    <div class="connector-status-head">
+      <div><span class="connector-eyebrow">External tools</span><h2>${heading}</h2></div>
+      <span class="connector-badge"><i></i>${badge}</span>
+    </div>
+    <div class="connector-grid">
+      <div class="connector-item source"><span>Source</span><b title="${source}">${source}</b></div>
+      <div class="connector-item count"><span>Available tools</span><b>${tools.length}</b></div>
+      <div class="connector-item state"><span>Connection status</span><b>${connection}</b></div>
+    </div>
+    <div class="connector-explainer">${explainer}</div>
+    <div class="connector-protocol">Connected through MCP</div>
+  </section>`;
+  if ((m.errors||[]).length)
+    h += `<div class="card connector-error"><b>External tool connection issue</b><div class="r">${m.errors.map(esc).join("<br>")}</div></div>`;
+  return h + toolCatalog(t, "mcp");
+}
+
+const TOOL_CATEGORIES = [
+  ["agent", "Agent"], ["productivity", "Productivity"], ["communication", "Communication"],
+  ["search", "Search"], ["web-scraping", "Web scraping"],
+  ["design", "Design"],
+  ["development", "Development"], ["database", "Database"],
+  ["file-system", "File system"], ["cloud-storage", "Cloud storage"],
+  ["version-control", "Version control"], ["other", "Other"]
+];
+const TOOL_KIND_LABELS = {function:"Function calling", mcp:"MCP", cli:"CLI"};
+
+function toolCatalog(t, kind){
+  const items = (t.catalog || []).filter(c => !kind || c.kind === kind);
+  if (!items.length)
+    return `<div class="card empty">no ${kind ? TOOL_KIND_LABELS[kind] : "available"} tools</div>`;
+  let h = "";
+  TOOL_CATEGORIES.forEach(([key, label]) => {
+    const group = items.filter(c => c.category === key);
+    if (!group.length) return;
+    h += `<h2>${label}</h2>`;
+    h += group.map(c => `<div class="toolcard">
+      <div class="tn">${esc(c.name)}<span class="srcpill ${esc(c.kind)}">${esc(TOOL_KIND_LABELS[c.kind] || c.kind)}</span>
+      <span class="srcpill category">${esc(c.category)}</span></div>
+      <div class="td">${esc(c.description)}</div>
+      ${c.execution_note ? `<div class="meta toolnote">${esc(c.execution_note)}</div>` : ""}
+    </div>`).join("");
+  });
   return h;
 }
 
+// Shared by Settings and Overview so both places always describe the same
+// active runtime configuration after a model or thinking-mode change.
+function runtimeHero(st = {}){
+  const nativeThinking = st.provider === "yunwu";
+  return `<section class="runtime-hero">
+    <div class="runtime-hero-head"><div><span class="eyebrow">Active agent configuration</span><h2>What is powering your next reply</h2></div><span class="runtime-live"><i></i>Live</span></div>
+    <div class="runtime-grid">
+      <div class="runtime-item provider"><span>Using Provider</span><b>${esc(st.provider || "—")}</b></div>
+      <div class="runtime-item loop"><span>Loop LLM</span><code>${esc(st.model || "—")}</code>${nativeThinking ? `<small>Thinking ${st.loop_thinking ? "on" : "off"}</small>` : ""}</div>
+      <div class="runtime-item gate"><span>Gate &amp; summarizer</span><code>${esc(st.small_model || "—")}</code>${nativeThinking ? `<small>Thinking ${st.small_model_thinking ? "on" : "off"}</small>` : ""}</div>
+    </div>
+    <div class="runtime-explainer"><span>⚠️: the loop llm gives you the answers;</span><span>the small gate llm decides memory retrieval and distills chats.</span></div>
+  </section>`;
+}
+
 const VIEWS = {
-  // Gateway: ONE unified conversation across every channel (dashboard, telegram,
-  // voice, cli) — the same loop + memory answer all of them. Each message is
+  // Gateway: ONE unified conversation across the dashboard and CLI. Each message is
   // tagged with where it came in, Hermes-style. You type in the dock on the right.
   // Gateway = an INBOX of conversations (like Slack/Intercom): one row per
   // conversation, tagged with its channel(s). Click one to open it in the chat
   // dock (the active thread). No longer a flat stream that duplicates the dock.
   gateway(d){
     const sessions = d.sessions || [];
-    let h = `<div class="meta" style="margin-bottom:14px">Every conversation across every channel —
-      web, phone (Telegram), voice, terminal — answered by the same brain. Click one to open it in the
+    let h = `<div class="meta" style="margin-bottom:14px">Every conversation from the web dashboard
+      or terminal — answered by the same LLM. Click one to open it in the
       chat dock &rarr;. This is the inbox; the dock is the open thread.</div>`;
     if (!sessions.length)
       return h + `<div class="card empty">no conversations yet — say something in the chat dock &rarr;</div>`;
@@ -225,24 +282,58 @@ const VIEWS = {
   overview(d){
     const s = d.stats;
     const u = d.usage || {total_cost:0};
+    const tr = d.trajectory || {};
+    const lq = tr.llm_quality || {}, ux = tr.user_experience || {}, se = tr.system_efficiency || {};
+    const pct = n => n == null ? "—" : `${n}%`;
+    const ms = n => n == null ? "—" : `${(n/1000).toFixed(2)}s`;
+    const evaluated = tr.coverage?.evaluated_runs || 0;
+    const coveragePct = n => evaluated ? Math.round(n / evaluated * 100) : 0;
+    const rated = tr.coverage?.rated_runs || 0;
+    const signal = (value, label, tone="") => `<div class="eval-signal ${tone}"><b>${value}</b><span>${label}</span></div>`;
     const tiles = [
         [money(u.total_cost),"spent · all-time","money"],[secs(s.latency_avg),"avg turn",""],
         [s.turns,"turns",""],[s.tool_calls,"tool calls",""],
         [d.facts.length,"facts",""],[d.calendar.length,"events",""],
       ].map(([v,l,c])=>`<div class="tile"><b class="${c}">${v}</b><span>${l}</span></div>`).join("");
+    const evals = `<section class="eval-board">
+      <header class="eval-board-head"><div class="eval-live-status" title="Live"><i></i><strong>${evaluated} evaluated run${evaluated===1?"":"s"}</strong></div>
+        <button class="judge-toggle ${tr.judge_enabled ? "on" : ""}" type="button" aria-pressed="${!!tr.judge_enabled}" onclick="toggleTrajectoryJudge()"><span class="judge-switch"><i></i></span><span>LLM Judge</span><b>${tr.judge_enabled ? "On" : "Off"}</b></button></header>
+      <div class="eval-grid">
+        <article class="eval-card quality"><div class="eval-card-head"><span>01</span><h3>LLM quality</h3></div>
+          <div class="eval-signals">${signal(pct(lq.hallucination_rate),"hallucination rate","caution")}${signal(pct(lq.tool_routing_accuracy),"tool routing accuracy","good")}</div>
+          <p>Only when the LLM Judge is enabled.</p></article>
+        <article class="eval-card experience"><div class="eval-card-head"><span>02</span><h3>User experience</h3></div>
+          <div class="csat-orb"><b>${ux.csat_avg == null ? "—" : ux.csat_avg}</b><span>/ 5 CSAT</span></div>
+          <p><b>${rated}</b> user rating${rated===1?"":"s"} in this session. Unrated runs are excluded from CSAT, not counted as negative feedback.</p></article>
+        <article class="eval-card efficiency"><div class="eval-card-head"><span>03</span><h3>System efficiency</h3></div>
+          <div class="eval-signals">${signal(se.tokens_total||0,"total tokens")}${signal(ms(se.ttft_p50_ms),"TTFT p50","cool")}${signal(pct(se.error_rate),"error rate","caution")}</div>
+          <p>TTFT measures streamed responses only; errors include failed runs and tool failures.</p></article>
+      </div>
+      <footer class="eval-coverage"><span>Judge coverage <i><b style="width:${coveragePct(tr.coverage?.judge_covered_runs||0)}%"></b></i> ${coveragePct(tr.coverage?.judge_covered_runs||0)}%</span>
+        <span>Feedback coverage <i><b style="width:${coveragePct(tr.coverage?.rated_runs||0)}%"></b></i> ${coveragePct(tr.coverage?.rated_runs||0)}%</span></footer>
+    </section>`;
     return `<div class="tiles">${tiles}</div>
-    <h2>Retrieval gate — the hero decision</h2>${gateSplit(s)}
-    <h2 style="margin-top:26px">Architecture — click any box <span class="arch-status"></span></h2>
+    ${runtimeHero(d.settings || {})}
+    <h2>Retrieval gate</h2>${gateSplit(s)}
+    <h2 style="margin-top:26px">Online evaluation</h2>${evals}
+    <h2 style="margin-top:26px">Architecture <span class="arch-status"></span></h2>
+    <div class="meta" style="margin:0 0 10px">A completed run returns a reply, records a trace, and writes live quality, feedback, and efficiency evidence for this session.</div>
     ${archSVG(d)}
     <h2>Latest turn</h2>${d.turns.length?turnCard(d.turns[0]):'<div class="card empty">no turns yet — talk to Protean first</div>'}`;
   },
   loop(d){
-    return d.turns.length ? d.turns.map(turnCard).join("") : `<div class="card empty">no turns yet</div>`;
+    return d.turns.length
+      ? `<div class="loop-intro">Outcome first. Open details only when you need to inspect the run.</div>${d.turns.map(turnCard).join("")}`
+      : `<div class="card empty">No turns yet.</div>`;
   },
   memory(d, sub){
     sub = sub || "overview";
+    if (sub === "database" || sub.startsWith("database/")){
+      const dbSub = sub.split("/").slice(1).join("/") || null;
+      return VIEWS.database(d, dbSub, "memory/database");
+    }
     const tabs = [["overview","Overview"],["semantic","Semantic",d.facts.length],
-      ["episodic","Episodic",d.episodes.length],["skills","Skills",d.skills.length],
+      ["episodic","Episodic",d.episodes.length],["skills","Procedural/Skills",d.skills.length],
       ["soul","SOUL"],["consolidation","Consolidation",d.chat_pending]];
     let h = subtabBar("memory", tabs, sub);
     if (sub==="semantic") return h + memSemantic(d);
@@ -254,30 +345,26 @@ const VIEWS = {
   },
   settings(d){
     const st = d.settings || {providers:[]};
+    const nativeThinking = st.provider === "yunwu";
     const providerKeys = st.providers.map(p => `<label class="api-key-field" data-provider-key="${esc(p.name)}" style="display:${p.name === st.provider ? "flex" : "none"}"><span>${esc(p.name)} key <span class="meta">(${esc(p.key_env)})</span>
       ${p.key_set ? `<span class="srcpill" style="background:var(--good-soft);color:var(--good)">set ····${esc(p.key_last4)}</span>`
                    : `<span class="srcpill apple">not set</span>`}</span>
       <input type="password" data-key="${esc(p.key_env)}" placeholder="${p.key_set ? "key on file — blank keeps it" : "paste key"}"></label>`).join("");
-    let h = `<section class="runtime-hero">
-      <div class="runtime-hero-head"><div><span class="eyebrow">Active agent configuration</span><h2>What is powering your next reply</h2></div><span class="runtime-live"><i></i>Live</span></div>
-      <div class="runtime-grid">
-        <div class="runtime-item provider"><span>Using Provider</span><b>${esc(st.provider)}</b></div>
-        <div class="runtime-item loop"><span>Loop LLM</span><code>${esc(st.model)}</code></div>
-        <div class="runtime-item gate"><span>Gate &amp; summarizer</span><code>${esc(st.small_model)}</code></div>
-      </div>
-      <div class="runtime-explainer"><span>⚠️: the loop llm gives you the answers;</span><span>the small gate llm decides memory retrieval and distills chats.</span></div>
-    </section>`;
+    let h = runtimeHero(st);
     h += yourModelsCard(st);
     h += `<h2>Provider &amp; keys</h2><div class="card provider-settings">
-      <div class="settings-note"><span class="eyebrow">Runtime controls</span><strong>Choose how the Agent runs.</strong> Provider and Loop LLM shape the answer; the Gate model keeps memory retrieval lean.</div>
+      <div class="settings-note"><span class="eyebrow">Runtime controls</span><strong>Choose how Protean runs.</strong> Select the provider and models used for each conversation. The Loop LLM handles replies and tool calls; the Gate / summary model manages memory retrieval and consolidation.</div>
       <div class="settings-config">
       <label class="fld config-field provider-field"><span class="config-label"><i>1</i>Provider</span>
-        <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select><small class="config-help">Where models and credentials come from</small></label>
+        <select id="set-provider" onfocus="markEditing()" onchange="markEditing();updateProviderSettings(this.value)">${st.providers.map(p=>`<option value="${esc(p.name)}" ${p.name===st.provider?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
       <label class="fld config-field loop-field"><span class="config-label"><i>2</i>Loop LLM</span>
-        <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select><small class="config-help">Runs the loop and needs tool calling</small></label>
+        <select id="set-model" onfocus="markEditing()"><option value="">loading models…</option></select>
+        <span class="thinking-toggle" data-yunwu-thinking style="display:${nativeThinking ? "" : "none"}"><input id="set-loop-thinking" type="checkbox" ${st.loop_thinking ? "checked" : ""} onchange="markEditing()"> Enable Thinking</span></label>
       <label class="fld config-field gate-field"><span class="config-label"><i>3</i>Gate / summary model</span>
-        <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select><small class="config-help">Decides memory needs and distills chats; pick something cheap and terse</small></label>
+        <select id="set-small-model" onfocus="markEditing()"><option value="">loading models…</option></select>
+        <span class="thinking-toggle" data-yunwu-thinking style="display:${nativeThinking ? "" : "none"}"><input id="set-small-model-thinking" type="checkbox" ${st.small_model_thinking ? "checked" : ""} onchange="markEditing()"> Enable Thinking</span></label>
       </div>
+      <div class="meta model-list-note" data-yunwu-thinking style="display:${nativeThinking ? "" : "none"}">Enable Thinking sends Yunwu's native <code>thinking.type</code> setting as enabled or disabled.</div>
       ${st.base_url?`<div class="meta model-list-note">Custom endpoint active: <code>${esc(st.base_url)}</code> (PROTEAN_BASE_URL${st.custom_key_set?" + PROTEAN_API_KEY":""}). The model list above comes from it.</div>`:""}
       <div class="meta model-list-note" id="model-list-msg"></div>${(setTimeout(() => loadModelList(st.provider),0),"")}
       <div class="api-keys config-field keys-field"><div class="field-title"><span><i>4</i>API keys</span><small>Credentials for the selected provider</small></div>
@@ -286,63 +373,32 @@ const VIEWS = {
       </div>
       <div style="margin-top:12px"><button class="save" onclick="saveSettings()">Save &amp; switch</button>
         <span class="meta" id="set-msg" style="margin-left:10px"></span></div>
-    </div>
-    <h2>Web search key (optional)</h2><div class="card">
-      <div class="meta" style="margin-bottom:8px">A free <a class="reveal" onclick="window.open('https://tavily.com','_blank')">Tavily</a> key makes the <code>search_web</code> tool reliable (the World Cup demo). Stored in your local <code>.env</code>, same as above.</div>
-      <label class="fld"><span>Tavily key <span class="meta">(${esc(st.search_key_env||"TAVILY_API_KEY")})</span>
-        ${st.search_key_set?`<span class="srcpill" style="background:var(--good-soft);color:var(--good)">set ····${esc(st.search_key_last4)}</span>`
-                          :`<span class="srcpill apple">not set</span>`}</span>
-        <input type="password" data-key="TAVILY_API_KEY" placeholder="${st.search_key_set?"key on file — blank keeps it":"paste key"}"></label>
-      <div style="margin-top:12px"><button class="save" onclick="saveSettings()">Save</button>
-        <span class="meta" style="margin-left:10px">reads live — no restart needed for search</span></div>
-      <div class="meta" style="margin-top:10px">Note: running terminal / voice / Telegram gateways keep their old provider until restarted.</div>
     </div>`;
     return h;
   },
   tools(d, sub){
     const t = d.tools || {catalog:[], mcp:{configured:false,servers:[],live:false}, apple_on:false};
     sub = sub || "available";
-    const tabs = [["available","Available",t.catalog.length],["results","Results"],
-      ["mcp","MCP",t.mcp.servers.length||null]];
+    const count = kind => t.catalog.filter(c => c.kind === kind).length;
+    const tabs = [["available","Available",t.catalog.length],
+      ["function","Function calling",count("function")], ["mcp","MCP",count("mcp")],
+      ["cli","CLI",count("cli")], ["results","Results"]];
     let h = subtabBar("tools", tabs, sub);
     if (sub === "results") return h + toolsResults(d);
     if (sub === "mcp") return h + toolsMCP(t);
-    // Available: what the agent CAN do (grouped by origin), not just what it did.
-    h += `<div class="meta" style="margin-bottom:12px">The capabilities the agent can call this turn.
-      A tool is a name + description the model reads, a JSON schema, and a Python function — that's it.
-      ${t.apple_on?"":"Apple tools are off (set <code>PROTEAN_APPLE_TOOLS=1</code>). "}Connect more via
-      <a class="reveal" onclick="location.hash='tools/mcp'">MCP</a>.</div>`;
-    const SRC = [["flagship","Flagship task — scheduling"],["web","Web search"],
-      ["self-management","Self-management — it edits its own memory"],
-      ["apple","Apple ecosystem"],["mcp","MCP servers"],["other","Other"]];
-    SRC.forEach(([key,label]) => {
-      const items = t.catalog.filter(c => c.source === key);
-      if (!items.length) return;
-      h += `<h2>${label}</h2>`;
-      h += items.map(c => `<div class="toolcard">
-        <div class="tn">${esc(c.name)}<span class="srcpill ${key==="mcp"?"mcp":key==="apple"?"apple":""}">${esc(key)}</span></div>
-        <div class="td">${esc(c.description)}</div></div>`).join("");
-    });
-    // Roadmap: whiteboard boxes not wired in yet — set expectations, don't over-promise.
-    if ((t.planned||[]).length){
-      h += `<h2>Coming soon <span class="meta" style="font-weight:400">· on the architecture chart, not wired in yet (opt in with <code>PROTEAN_EXPERIMENTAL=1</code>)</span></h2>`;
-      h += t.planned.map(p => `<div class="toolcard" style="opacity:.7">
-        <div class="tn">${esc(p.name)}<span class="srcpill apple">soon · ${esc(p.box)}</span></div>
-        <div class="td">${esc(p.description)}</div></div>`).join("");
-    }
-    return h;
+    return h + toolCatalog(t, sub === "available" ? null : sub);
   },
-  database(d, sub){
-    // The persistence layer itself — one SQLite file, real tables, FTS5 index.
-    // "Data" in the nav (plainer than "state.db"), but we keep saying state.db
-    // because that's literally the filename you can open.
+  database(d, sub, route="database"){
+    // The raw persistence layer inside Memory — one SQLite file, real tables,
+    // and its FTS5 index. `route` keeps legacy #database links compatible while
+    // the dashboard itself uses #memory/database.
     const db = d.db || {tables:[], all_tables:[], fts:[], size:0, path:""};
     const tables = db.tables || [];
     sub = sub || "overview";
     const tabs = [["overview","Overview"],
       ...tables.map(t => [t.name, t.name, t.count]),
       ["query","SQL console"]];
-    let h = subtabBar("database", tabs, sub);
+    let h = subtabBar(route, tabs, sub);
     if (sub === "query") return h + dbQueryView();
     if (sub !== "overview"){
       const t = tables.find(x => x.name === sub);
@@ -350,19 +406,18 @@ const VIEWS = {
       return h + `<div class="meta" style="margin-bottom:10px">${DB_DESC[t.name]||""}</div>` + dbTable(t);
     }
     const kb = (db.size/1024).toFixed(1);
-    h += `<div class="card" style="border-color:var(--accent);background:var(--accent-soft)">
-      <b>Database vs Memory.</b> <span class="r">This is the raw persistence layer — the literal SQLite
-      tables. The <a class="reveal" onclick="location.hash='memory'">Memory tab</a> is the friendly
-      view of the same rows (facts, episodes, skills, persona). One file, two altitudes. Where Hermes
-      uses a <code>MEMORY.md</code> file, Protean uses these queryable tables — and mirrors them to a
-      readable <code>MEMORY.md</code> too.</span></div>`;
+    h += `<div class="overview-intro"><b>Database is the raw, read-only view of persistent state.</b>
+      It exposes the SQLite rows behind facts, episode summaries, chat history, and calendar events, plus the FTS5
+      indexes used for keyword retrieval. Use <a class="reveal" onclick="location.hash='memory'">Memory</a>
+      to browse the agent's context; use this view to inspect data structure or run a <code>SELECT</code> query.
+      <code>SOUL.md</code> and <code>SKILL.md</code> remain filesystem-backed files, not database tables.</div>`;
     h += `<div class="card">
-      <div class="u" style="font-family:var(--mono);font-size:12.5px;word-break:break-all">${esc(db.path)}</div>
+      <div class="u" style="font-family:var(--mono);font-size:12.5px;word-break:break-all">.protean/state.db</div>
       <div class="meta">${kb} KB on disk · SQLite + FTS5 · open it yourself: <code>sqlite3 .protean/state.db</code></div>
       <div class="meta" style="margin-top:8px">${reveal("state.db","reveal state.db in Finder")} &nbsp;·&nbsp; ${reveal("","open the .protean folder")}</div></div>`;
     h += `<h2>Tables — click a tab above, or a row here</h2>`;
     h += table(["table","rows","what it holds"], tables.map(t =>
-      `<tr><td><a class="reveal" onclick="location.hash='database/${esc(t.name)}'"><code>${esc(t.name)}</code></a></td>
+      `<tr><td><a class="reveal" onclick="location.hash='${route}/${esc(t.name)}'"><code>${esc(t.name)}</code></a></td>
         <td class="meta">${t.count}</td><td class="meta">${DB_DESC[t.name]||""}</td></tr>`));
     h += `<h2>FTS5 — the keyword index</h2><div class="card">The <code>*_fts</code> virtual tables (and their
       <code>*_fts_data</code>/<code>*_fts_idx</code> shadows) make memory searchable by keyword — no embeddings,
@@ -443,11 +498,6 @@ const VIEWS = {
       : `<div class="card empty">no trace lines yet — talk to Protean</div>`;
     h += `<div class="meta" style="margin-top:8px">Span waterfalls: <code>make trace</code> + <code>OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317</code>.</div>`;
 
-    if (d.wake_scans.length){
-      h += `<h2>Voice — wake near-misses</h2>`;
-      h += table(["heard","when"], d.wake_scans.map(w =>
-        `<tr><td>${esc(w.heard)}</td><td class="meta">${esc((w.ts||"").replace("T"," ").slice(0,19))}</td></tr>`));
-    }
     return h;
   },
 };

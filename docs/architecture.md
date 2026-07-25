@@ -8,14 +8,14 @@ now with a file path on every box.
 flowchart TB
     subgraph GW["Gateway Interface — protean/gateway/"]
         CLI["cli.py (default)"]
-        TG["telegram.py (optional)"]
+        WEB["ops/dashboard.py (local browser)"]
     end
 
     subgraph RUN["Ephemeral Agent Run — everything here is rebuilt per turn"]
         WM["Working Memory — runtime/session.py<br/>SOUL.md + memory context + chat history"]
         subgraph LOOP["The Loop — loop/agent.py"]
             LLM["LLM call<br/>(loop/models.py)"]
-            TOOLS["Tools — tools/<br/>create_event · save_note · send_message"]
+            TOOLS["Tools — tools/<br/>create_event · save_note · list_events"]
             LLM -->|tool calls| TOOLS -->|results| LLM
         end
         WM --> LLM
@@ -42,12 +42,14 @@ flowchart TB
     CONS -->|one episode| EPI
     SEM & EPI --- DB
 
-    subgraph OPS["LLM Ops — protean/ops/ + evals/"]
+    subgraph OPS["LLM Ops — online trajectories + fixed tests"]
         TRACE["tracing.py — 1 trace/run<br/>JSONL always · OTel → Phoenix/Langfuse"]
-        DET["evals/deterministic — 0/1<br/>'did the right tool fire?'"]
-        JUDGE["evals/judge — scored %<br/>'was the reply good?'"]
+        ONLINE["trajectory_eval.py — post-run<br/>LLM quality · user experience · system efficiency"]
+        DET["tests/regression + tests/benchmarks<br/>fixed-case regression"]
+        JUDGE["tests/live — scored %<br/>optional live judge"]
         RGATE{{"release_gate.py"}}
-        TRACE --> DET & JUDGE --> RGATE -->|eval passed| SHIP["release: new prompt/<br/>model/config version"]
+        TRACE --> ONLINE
+        DET & JUDGE --> RGATE -->|tests passed| SHIP["release: new prompt/<br/>model/config version"]
     end
 
     RUN -.->|every event| TRACE
@@ -60,9 +62,9 @@ flowchart TB
   importantly, keeps irrelevant memories from biasing answers.
 - **Consolidation is batched** ("after N chats"), asynchronous to the reply path,
   and loss-safe: if the summarizer fails, the chat log stays unconsolidated.
-- **Deterministic evals and judge evals never mix.** One is a unit test, the other
-  is a scored opinion. The release gate requires 100% of the first and a threshold
-  on the second.
+- **Online trajectory evaluation and fixed tests never mix.** Real runs collect
+  evidence after the reply; fixed tests protect a version before release. Within
+  the fixed suite, deterministic regression is separate from scored judge opinion.
 - **Every layer has a boring default and a documented upgrade** — FTS5 → pgvector,
   mock calendar → Google Calendar, JSONL → Phoenix/Langfuse. The default is always
   zero-signup.

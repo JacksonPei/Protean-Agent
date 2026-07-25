@@ -1,13 +1,13 @@
 """DETERMINISTIC EVAL — working memory is a bounded sliding window.
 
-An always-on Telegram session can accumulate history forever, and every turn
-can resend the whole thing (unbounded context ->
+An active conversation can accumulate history forever, and every turn can
+resend the whole thing (unbounded context ->
 cost/latency climb -> eventual context-limit break). Working memory must be a
 fixed window; older turns live in state.db + consolidation, not the prompt."""
 
 from __future__ import annotations
 
-from evals.helpers import ScriptedClient, make_protean, response, text_block
+from tests.helpers import ScriptedClient, make_protean, response, text_block
 
 
 def _gate_skip():
@@ -46,3 +46,28 @@ def test_default_window_is_generous_but_finite(tmp_path, monkeypatch):
     monkeypatch.delenv("PROTEAN_HISTORY_TURNS", raising=False)
     app = make_protean(tmp_path / "home", client=ScriptedClient([]))
     assert app.settings.history_turns == 12
+
+
+def test_native_thinking_toggle_reaches_yunwu_compatible_loop_and_gate(tmp_path):
+    """The dashboard setting must reach both model calls, not only the prompt."""
+    sent = []
+
+    class YunwuRecorder(ScriptedClient):
+        supports_native_thinking = True
+
+        def _create(self, **kwargs):
+            sent.append(kwargs)
+            return self._script.pop(0)
+
+    client = YunwuRecorder([_gate_skip(), response([text_block("ok")])])
+    app = make_protean(
+        tmp_path / "home",
+        client=client,
+        loop_thinking=False,
+        small_model_thinking=False,
+    )
+    app.respond("hello")
+
+    # Gate call first; loop call second. Both explicitly disable Yunwu native
+    # thinking, rather than leaving the provider default in effect.
+    assert [request["thinking"] for request in sent] == [False, False]

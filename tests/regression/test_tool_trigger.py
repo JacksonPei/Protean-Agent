@@ -5,26 +5,12 @@ the right tool fired (or didn't), with the right arguments, and the artifact
 (DB row / outbox file) exists. 0 or 1. This is the half of eval that most
 teams skip and shouldn't.
 
-Two tiers:
-  offline  — scripted model, always runs, tests OUR code (loop, tools, wiring)
-  live     — real model, runs when the active provider has a key, tests the
-             MODEL+PROMPT behavior on evals/dataset.jsonl (the real eval)
+Uses a scripted model only, so it always runs without a network or API key.
 """
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
-import pytest
-
-from evals.helpers import HAS_KEY, ScriptedClient, make_protean, response, text_block, tool_block
-
-DATASET = [
-    json.loads(line)
-    for line in (Path(__file__).resolve().parents[1] / "dataset.jsonl").read_text().splitlines()
-    if line.strip()
-]
+from tests.helpers import ScriptedClient, make_protean, response, text_block, tool_block
 
 # ---------- offline tier: our plumbing is deterministic-testable without any model
 
@@ -111,31 +97,3 @@ def test_iteration_guardrail_stops_runaway_loop(tmp_path):
     app = make_protean(tmp_path / "home", client=ScriptedClient([gate] + runaway), max_iterations=3)
     result = app.respond("loop forever")
     assert result.iterations == 3 and "iteration limit" in result.reply
-
-
-# ---------- live tier: the actual model eval over the dataset
-
-
-@pytest.mark.skipif(not HAS_KEY, reason="live eval needs the active provider's API key")
-@pytest.mark.parametrize("case", DATASET, ids=[c["id"] for c in DATASET])
-def test_dataset_case(case, tmp_path):
-    app = make_protean(tmp_path / "home")
-    if "setup_fact" in case:
-        app.memory.facts.add(case["setup_fact"]["subject"], case["setup_fact"]["content"])
-
-    result = app.respond(case["input"])
-    fired = [c["tool"] for c in result.tool_calls]
-
-    if case["expect_tool"] is None:
-        assert fired == [], f"expected no tools, model called {fired}"
-    else:
-        assert case["expect_tool"] in fired, f"expected {case['expect_tool']}, model called {fired}"
-        args = next(c["args"] for c in result.tool_calls if c["tool"] == case["expect_tool"])
-        for key, needle in case.get("expect_in_args", {}).items():
-            assert needle.lower() in str(args.get(key, "")).lower(), (
-                f"expected '{needle}' in args[{key}], got: {args.get(key)}"
-            )
-        # multi-tool cases (pokemon-team, worldcup-final): the loop must have
-        # actually looped, not satisfied one expectation and stopped
-        want = case.get("expect_min_tool_calls", 0)
-        assert len(fired) >= want, f"only {len(fired)} tool calls, wanted >= {want}"

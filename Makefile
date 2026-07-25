@@ -8,16 +8,10 @@
 # `source .venv/bin/activate` — both work, this is just fewer steps.
 PY := $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python)
 
-.PHONY: run voice telegram brief dashboard trace eval eval-judge gate lint
+.PHONY: run brief dashboard trace eval eval-judge benchmark-live gate lint
 
 run:            ## chat with Protean in the terminal
 	$(PY) -m protean
-
-voice:          ## talk to it — push-to-talk, or always-on with PROTEAN_WAKE_WORD
-	$(PY) -m protean voice
-
-telegram:       ## phone → laptop (needs TELEGRAM_BOT_TOKEN in .env)
-	$(PY) -m protean telegram
 
 brief:          ## morning briefing from calendar + mail + memory
 	$(PY) -m protean brief
@@ -28,11 +22,14 @@ dashboard:      ## everything on one page — http://localhost:7777
 trace:          ## deep trace waterfalls (Phoenix) at http://localhost:6006
 	$(PY) -m phoenix.server.main serve
 
-eval:           ## deterministic evals (0/1, no judge involved)
-	$(PY) -m pytest -q evals/deterministic
+eval:           ## offline regression tests (0/1, no judge involved)
+	$(PY) -m pytest -q tests/regression
 
-eval-judge:     ## LLM-as-judge evals (scored %, needs an API key)
-	$(PY) -m pytest -q evals/judge
+eval-judge:     ## live LLM-as-judge tests (scored %, needs an API key)
+	$(PY) -m pytest -q tests/live/test_response_quality.py
+
+benchmark-live: ## fixed agentic cases against the configured real model
+	$(PY) -m pytest -q tests/live/test_agentic_cases.py
 
 gate:           ## the release gate: deterministic must pass, judge must clear threshold
 	$(PY) -m protean.ops.release_gate
@@ -44,4 +41,4 @@ shootout-coding: ## coding round via pi, scored by tests: make shootout-coding R
 	$(PY) scripts/shootout.py $(RUNS) --coding
 
 lint:
-	$(PY) -m ruff check protean evals
+	$(PY) -m ruff check protean tests

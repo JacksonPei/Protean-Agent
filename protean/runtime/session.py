@@ -26,7 +26,6 @@ Rules:
   list_events — you CAN read the calendar, not just write to it.
 - When the user shares something durable about a person, project, or preference,
   use save_note to remember it.
-- When asked to message someone, use send_message (it drafts to a local outbox).
 - If memory context is provided below, trust it — it came from your own store.
 - Call each tool at most once per request. Your history shows [tools used: ...]
   lines for past turns — if a tool already ran, do NOT run it again; answer
@@ -77,6 +76,11 @@ class Session:
                 f"open-source agent harness (github.com/JacksonPei/Protean-Agent)."
             ),
         ]
+        if self.settings.loop_thinking:
+            parts.append(
+                "\nThink carefully before acting or replying. Keep your reasoning private; return only "
+                "the final answer and any necessary tool calls."
+            )
 
         if self.memory is not None:
             # Hero moment #1: a cheap judge decides IF we retrieve at all —

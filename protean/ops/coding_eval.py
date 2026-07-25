@@ -1,6 +1,6 @@
 """Cross-model coding eval — pi as the fixed harness, the brain swapped underneath.
 
-The agentic battery (evals/dataset.jsonl) scores whether a model drives Protean's
+The agentic battery (tests/benchmarks/agentic_cases.jsonl) scores whether a model drives Protean's
 OWN tools. A coding case is a different animal: it hands a real programming job to
 **pi** (the same sub-agent `delegate_task` uses), but pointed at the CONTESTANT's
 model, then scores by RUNNING the produced code — the `verify` command's exit code
@@ -11,7 +11,7 @@ pi natively speaks every provider we pin, so one harness auditions every brain:
     pi --provider <p> --model <m> --api-key <k> -p "<task>"
 
 Protean stays the orchestrator; pi stays the contractor — we just get to compare
-contractors. Coding cases live in `evals/coding.jsonl` (separate from the agentic
+contractors. Coding cases live in `tests/benchmarks/coding_cases.jsonl` (separate from the agentic
 dataset so they never run through the tool-calling tier by mistake).
 """
 
@@ -28,7 +28,7 @@ from pathlib import Path
 
 from protean.loop.models import PROVIDERS
 
-_CODING = Path(__file__).resolve().parents[2] / "evals" / "coding.jsonl"
+_CODING = Path(__file__).resolve().parents[2] / "tests" / "benchmarks" / "coding_cases.jsonl"
 
 # Protean provider id -> pi's built-in provider id (see `pi --list-models`).
 PI_PROVIDER = {

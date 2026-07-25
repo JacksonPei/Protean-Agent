@@ -7,8 +7,8 @@ is older than PROTEAN_SESSION_IDLE_MINUTES, the next chat starts a new thread
 
 from __future__ import annotations
 
-from evals.helpers import ScriptedClient, make_protean
 from protean.ops.dashboard import _maybe_rotate_session
+from tests.helpers import ScriptedClient, make_protean
 
 
 def _seed(app, session_id, age_minutes):

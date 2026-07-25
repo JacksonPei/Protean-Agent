@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 def _has_key() -> bool:
     """True when the ACTIVE provider (PROTEAN_PROVIDER) has its key set, so live
-    evals run on whatever the user actually configured (anthropic, openrouter,
+    live tests run on whatever the user actually configured (anthropic, openrouter,
     gemini, ...), not only on ANTHROPIC_API_KEY."""
     from protean.config import load_settings
     from protean.loop.models import PROVIDERS
@@ -55,7 +55,7 @@ def make_protean(home: Path, client=None, **settings_overrides):
     from protean.app import Protean
     from protean.config import Settings
 
-    # evals must NEVER touch the real Apple Calendar, whatever .env says
+    # tests must NEVER touch the real Apple Calendar, whatever .env says
     settings_overrides.setdefault("apple_calendar", False)
     settings = Settings(home=home, **settings_overrides)
     if client is not None and not settings.api_key:
