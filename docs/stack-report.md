@@ -13,7 +13,7 @@ below was installed together in one venv (Python 3.13, uv) and smoke-tested end-
 | Eval — deterministic | plain pytest assertions on tool calls | `pytest 9.1.1` | — (this side must NOT use an LLM; that's the point) |
 | Eval — LLM-as-judge | DeepEval (GEval), pytest-native | `deepeval 4.0.8` | promptfoo: strong assertions but YAML-driven + Node CLI, less teachable in a Python repo |
 | Tracing / LLM Ops | JSONL trace per run + OTel spans → Arize Phoenix locally | `arize-phoenix 17.23.0`, OTLP gRPC | Langfuse v3 self-host needs ~6 containers (web, worker, Postgres, ClickHouse, Redis, MinIO) — too heavy for clone-and-run. Langfuse **cloud** still works via the same OTel env toggle |
-| Gateway | CLI REPL default; Telegram long-polling optional | extra `[telegram]` (`python-telegram-bot >=21`) | WhatsApp: Meta Business Cloud API needs business verification + public webhook — deferred as a community contribution |
+| Gateway | CLI REPL default; local browser dashboard | stdlib HTTP server | External chat channels are out of scope |
 
 ## Smoke tests run (all passing)
 

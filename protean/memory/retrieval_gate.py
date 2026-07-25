@@ -9,7 +9,7 @@ So before touching any store, a cheap fast model answers one question:
 "what's 2+2" → no. "when am I meeting Alex?" → yes, and here's the search query.
 
 Cost: one small-model call (~a few hundred tokens). Payoff: retrieval only
-when it helps. This is the same judge pattern as LLM-as-judge in evals —
+when it helps. This is the same judge pattern as LLM-as-judge in live tests —
 a small model making one narrow decision.
 """
 
@@ -34,22 +34,33 @@ User message: {message}"""
 
 
 def should_retrieve(
-    client: anthropic.Anthropic, small_model: str, message: str
+    client: anthropic.Anthropic, small_model: str, message: str, thinking: bool = False
 ) -> tuple[bool, str, str]:
     """Returns (retrieve?, search_query, reason). Fails open: if the gate
     itself errors, we retrieve — a stale memory beats a lost one."""
     try:
+        prompt = GATE_PROMPT.format(message=message)
+        if thinking:
+            prompt += "\nReason privately if needed, then return only the required JSON."
+        thinking_kw = (
+            {"thinking": thinking} if getattr(client, "supports_native_thinking", False) else {}
+        )
         response = client.messages.create(
             model=small_model,
             # generous budget: reasoning models (Kimi K3, ...) spend a thinking
             # block BEFORE the JSON — 100 tokens was truncating the answer away
             max_tokens=600,
-            messages=[{"role": "user", "content": GATE_PROMPT.format(message=message)}],
+            messages=[{"role": "user", "content": prompt}],
+            **thinking_kw,
         )
         text = "".join(b.text for b in response.content if b.type == "text")
-        if "{" not in text:   # a reasoning-only / truncated reply, not an error
+        if "{" not in text:  # a reasoning-only / truncated reply, not an error
             return True, message, "gate returned no JSON — failing open"
         decision = json.loads(text[text.index("{") : text.rindex("}") + 1])
-        return bool(decision.get("retrieve")), decision.get("query", message), decision.get("reason", "")
+        return (
+            bool(decision.get("retrieve")),
+            decision.get("query", message),
+            decision.get("reason", ""),
+        )
     except Exception as exc:
         return True, message, f"gate failed open ({type(exc).__name__})"

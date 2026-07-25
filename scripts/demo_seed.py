@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
-from datetime import datetime
+from datetime import UTC, datetime
 
 from protean.config import load_settings
 from protean.db import connect
@@ -33,13 +33,22 @@ from protean.tools.calendar import make_tool
 # Curated seed — clean, no duplicates. Edit these to taste before recording.
 FACTS = [
     ("user", "The user prefers concise implementation walkthroughs and practical examples."),
-    ("raj", "Raj is a close friend who plays really great tennis and always teaches me great "
-            "British slangs!"),
+    (
+        "raj",
+        (
+            "Raj is a close friend who plays really great tennis and always teaches me great "
+            "British slangs!"
+        ),
+    ),
     ("sergey", "Sergey is the close friend who loves swimming and often cooks delicious food!"),
 ]
 EPISODE = ("2026-07-11", "Confirmed the standing Saturday 5 PM swim with Sergey.")
-EVENT = {"title": "Swim with Sergey", "start": "2026-07-11T17:00",
-         "end": "2026-07-11T18:00", "attendees": "Sergey"}
+EVENT = {
+    "title": "Swim with Sergey",
+    "start": "2026-07-11T17:00",
+    "end": "2026-07-11T18:00",
+    "attendees": "Sergey",
+}
 
 
 def main(reset_spend: bool = False) -> None:
@@ -47,7 +56,7 @@ def main(reset_spend: bool = False) -> None:
     home = settings.home
 
     if home.exists():
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
         backup = home.with_name(f"{home.name}.bak-{stamp}")
         shutil.copytree(home, backup)
         print(f"backed up {home} -> {backup}")
@@ -69,10 +78,10 @@ def main(reset_spend: bool = False) -> None:
     conn = connect(home)
 
     # Clear the DB rows IN PLACE — never delete state.db. Deleting the file
-    # would leave any live gateway (a running `make telegram`, the dashboard,
-    # an open CLI) holding a broken, read-only connection to the old inode.
+    # would leave a live gateway (the dashboard or an open CLI) holding a
+    # broken, read-only connection to the old inode.
     for table in ("chat_log", "calendar_events", "facts", "episodes"):
-        conn.execute(f"DELETE FROM {table}")   # triggers keep the FTS index in sync
+        conn.execute(f"DELETE FROM {table}")  # triggers keep the FTS index in sync
     conn.commit()
 
     facts, episodes = SqliteFactStore(conn), SqliteEpisodeStore(conn)
@@ -100,19 +109,30 @@ def main(reset_spend: bool = False) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Reset .protean to a clean demo state.")
-    parser.add_argument("--yes", "-y", action="store_true",
-                        help="required confirmation: yes, wipe .protean (it is backed up first)")
-    parser.add_argument("--reset-spend", action="store_true",
-                        help="also wipe usage.jsonl (the money/token spend ledger)")
+    parser.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="required confirmation: yes, wipe .protean (it is backed up first)",
+    )
+    parser.add_argument(
+        "--reset-spend",
+        action="store_true",
+        help="also wipe usage.jsonl (the money/token spend ledger)",
+    )
     args = parser.parse_args()
     if not args.yes:
         # Safety gate: this destroys live memory/calendar/traces. Refuse unless the
         # human explicitly confirms with --yes. See CLAUDE.md ("Never wipe runtime
         # data without asking first"). It backs up, but restoring is a hassle.
-        print("REFUSING to run: demo_seed clears .protean (memory, calendar, chat, traces"
-              + (", AND spend" if args.reset_spend else "") + ").")
+        print(
+            "REFUSING to run: demo_seed clears .protean (memory, calendar, chat, traces"
+            + (", AND spend" if args.reset_spend else "")
+            + ")."
+        )
         print("This is destructive. If you truly mean it, re-run with --yes:")
-        print("    python scripts/demo_seed.py --yes"
-              + (" --reset-spend" if args.reset_spend else ""))
+        print(
+            "    python scripts/demo_seed.py --yes" + (" --reset-spend" if args.reset_spend else "")
+        )
         raise SystemExit(2)
     main(reset_spend=args.reset_spend)

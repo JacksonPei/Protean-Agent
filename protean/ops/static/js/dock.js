@@ -6,7 +6,10 @@
 let SESSION = "default";
 async function newChat(){
   const r = await postJSON("/api/session", {action:"new"});
-  if (r.session_id){ liveView = null; SESSION = r.session_id; CHAT.length = 0; syncChatLogs(); }
+  if (r.session_id){
+    liveView = null; SESSION = r.session_id; CHAT.length = 0; syncChatLogs();
+    await refresh();  // Online evaluation starts at zero for this fresh session.
+  }
   closeSessMenu();
 }
 // The ONE way to pull a thread's rows into the dock, so the paths can't drift
@@ -25,11 +28,12 @@ async function loadThreadInto(id, {mode = "history", setSession = false, guard =
   return fresh;
 }
 async function switchSession(id){
-  await loadThreadInto(id, {mode: "switch", setSession: true});
+  const loaded = await loadThreadInto(id, {mode: "switch", setSession: true});
+  if (loaded) await refresh();  // Restore the selected session's own metrics.
   closeSessMenu();
 }
 // Open a conversation from the Gateway inbox: load it into the dock (the active
-// thread), keep it live-synced (so new Telegram/voice messages appear), and make
+// thread), keep it live-synced, and make
 // sure the dock is visible.
 let liveView = null;   // a conversation opened from the inbox, kept live-updated
 async function openConversation(id){
@@ -49,8 +53,7 @@ async function viewAllHistory(){
   liveView = "__all__";
   await loadThreadInto("__all__");
 }
-// Re-pull the opened conversation each refresh so incoming messages from another
-// gateway (your phone) show up live — unless a turn is mid-stream in the dock.
+// Re-pull the opened conversation each refresh unless a turn is mid-stream in the dock.
 async function syncLiveView(){
   if (!liveView || CHAT.some(m => m.pending)) return;
   await loadThreadInto(liveView, {guard: true});   // guard: repaint only if changed
@@ -88,8 +91,7 @@ document.addEventListener("click", e => {
 });
 
 // --- mini model switcher in the chat dock: a pill showing the current brain,
-// clicking it drops the live catalog to swap without leaving the conversation.
-// Reuses switchModel() (the same /api/settings path the Settings page uses).
+// clicking it drops the pinned chat-switcher list without leaving the conversation.
 function syncModelChip(){
   const el = document.getElementById("modelchip");
   if (!el || !D || !D.settings) return;
@@ -98,14 +100,19 @@ function syncModelChip(){
 }
 function closeModelMenu(){ const m = document.getElementById("modelmenu"); if (m) m.remove(); }
 
-// --- per-turn stats toggle (gate / seconds / iterations / tools). On by
+// --- Per-turn detail toggle (gate / seconds / iterations / tools). On by
 // default; the choice persists in localStorage. Hides the .tele blocks via a
 // body class so it applies to already-rendered turns too.
 function applyTele(){
   const off = localStorage.getItem("protean_tele") === "0";
   document.body.classList.toggle("no-tele", off);
   const b = document.getElementById("teletoggle");
-  if (b) b.classList.toggle("on", !off);
+  if (b){
+    b.classList.toggle("on", !off);
+    b.textContent = `Turn details: ${off ? "Off" : "On"}`;
+    b.setAttribute("aria-pressed", String(!off));
+    b.title = `${off ? "Show" : "Hide"} retrieval and execution details for each turn. This does not affect model behavior.`;
+  }
 }
 function toggleTele(){
   const off = localStorage.getItem("protean_tele") === "0";

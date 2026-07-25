@@ -26,17 +26,29 @@ def make_manage_memory_tool(memory) -> Tool:
     facts = memory.facts
     episodes = memory.episodes
 
-    def manage_memory(action: str, kind: str = "fact", id: int = 0,
-                      query: str = "", content: str = "", subject: str = "") -> str:
+    def manage_memory(
+        action: str,
+        kind: str = "fact",
+        id: int = 0,
+        query: str = "",
+        content: str = "",
+        subject: str = "",
+    ) -> str:
         action = (action or "").lower()
         if action == "search":
             if kind == "episode":
                 rows = episodes.list(20)
                 if query:
                     rows = [r for r in rows if query.lower() in r["summary"].lower()]
-                return "\n".join(f"#{r['id']} ({r['happened_at']}) {r['summary']}" for r in rows[:8]) or "no episodes"
+                return (
+                    "\n".join(f"#{r['id']} ({r['happened_at']}) {r['summary']}" for r in rows[:8])
+                    or "no episodes"
+                )
             rows = facts.search_with_ids(query, 8) if hasattr(facts, "search_with_ids") else []
-            return "\n".join(f"#{r['id']} [{r['subject']}] {r['content']}" for r in rows) or "no matching facts"
+            return (
+                "\n".join(f"#{r['id']} [{r['subject']}] {r['content']}" for r in rows)
+                or "no matching facts"
+            )
         if action == "update":
             if kind != "fact":
                 return "Only facts can be updated (episodes are historical)."
@@ -44,7 +56,11 @@ def make_manage_memory_tool(memory) -> Tool:
             return f"Updated fact #{id}." if ok else f"No fact with id {id}."
         if action == "delete":
             if kind == "episode":
-                return f"Deleted episode #{id}." if episodes.delete(int(id)) else f"No episode with id {id}."
+                return (
+                    f"Deleted episode #{id}."
+                    if episodes.delete(int(id))
+                    else f"No episode with id {id}."
+                )
             return f"Deleted fact #{id}." if facts.delete(int(id)) else f"No fact with id {id}."
         return "action must be one of: search, update, delete"
 
@@ -59,15 +75,24 @@ def make_manage_memory_tool(memory) -> Tool:
             "type": "object",
             "properties": {
                 "action": {"type": "string", "enum": ["search", "update", "delete"]},
-                "kind": {"type": "string", "enum": ["fact", "episode"], "description": "default fact"},
+                "kind": {
+                    "type": "string",
+                    "enum": ["fact", "episode"],
+                    "description": "default fact",
+                },
                 "id": {"type": "integer", "description": "row id (from a prior search)"},
                 "query": {"type": "string", "description": "keywords for search"},
                 "content": {"type": "string", "description": "new text for update"},
-                "subject": {"type": "string", "description": "optional new subject for a fact update"},
+                "subject": {
+                    "type": "string",
+                    "description": "optional new subject for a fact update",
+                },
             },
             "required": ["action"],
         },
         fn=manage_memory,
+        kind="function",
+        category="agent",
     )
 
 
@@ -97,10 +122,14 @@ def make_update_soul_tool(settings) -> Tool:
         ),
         input_schema={
             "type": "object",
-            "properties": {"rule": {"type": "string", "description": "one behaviour rule, imperative"}},
+            "properties": {
+                "rule": {"type": "string", "description": "one behaviour rule, imperative"}
+            },
             "required": ["rule"],
         },
         fn=update_soul,
+        kind="function",
+        category="agent",
     )
 
 
@@ -132,10 +161,18 @@ def make_create_skill_tool(settings, memory) -> Tool:
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "short slug, e.g. weekly-review"},
-                "description": {"type": "string", "description": "one line: what it does and when to use it"},
-                "body": {"type": "string", "description": "the step-by-step instructions (markdown)"},
+                "description": {
+                    "type": "string",
+                    "description": "one line: what it does and when to use it",
+                },
+                "body": {
+                    "type": "string",
+                    "description": "the step-by-step instructions (markdown)",
+                },
             },
             "required": ["name", "description", "body"],
         },
         fn=create_skill,
+        kind="function",
+        category="agent",
     )

@@ -25,9 +25,9 @@ Good places to add real value:
 
 - **Providers** (`protean/loop/models.py`): most models expose an OpenAI- or Anthropic-compatible
   endpoint, so a new provider is usually one `PROVIDERS` row — no new wire code. Add a pricing
-  row in the dashboard and a case to `evals/deterministic/test_providers.py`.
-- **Gateways** (`protean/gateway/`): receive/send for a new channel (WhatsApp, Discord, Slack,
-  email). Keep it to one file; the CLI gateway is the reference.
+  row in the dashboard and a case to `tests/regression/test_providers.py`.
+- **Gateways** (`protean/gateway/` and `protean/ops/dashboard.py`): the terminal CLI and local
+  browser dashboard are the supported channels.
 - **Memory stores** (`protean/memory/semantic/`): match the `add`/`search` interface of
   `SqliteFactStore`. The Supabase adapter is the reference.
 - **Tools** (`protean/tools/`): a new capability the agent can call. Follow `calendar.py` and the
@@ -36,9 +36,9 @@ Good places to add real value:
 Two rules that keep contributions safe to merge:
 
 - **Test what you add.** Every behavior change gets a deterministic eval in
-  `evals/deterministic/` (0/1, no network). If you found a bug, add the case that catches it.
-- **Heavy or optional deps go behind an extra** (`[voice]`, `[telegram]`, `[voice-neural]`, …),
-  never in the default install. No new core dependency without discussion.
+  `tests/regression/` (0/1, no network). If you found a bug, add the case that catches it.
+- **Heavy or optional deps go behind an extra**, never in the default install. No new core
+  dependency without discussion.
 
 Run the gate before pushing: `make gate` (deterministic must pass; judge evals run if you have
 a key). `make lint` too. CI runs the gate on every PR — it must be green to merge.

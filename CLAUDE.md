@@ -10,15 +10,15 @@ for its own sake is not.
 
 ## Architecture map (file ↔ diagram box)
 
-- `protean/gateway/` — cli, voice (wake word), telegram. Gateways only move text.
+- `protean/gateway/` — CLI; `protean/ops/dashboard.py` — browser dashboard. Gateways only move text.
 - `protean/runtime/session.py` — working memory assembly (SOUL.md + memory + history)
 - `protean/loop/agent.py` — THE loop; `loop/models.py` — pluggable providers, 2 wire formats
-- `protean/tools/` — create_event / save_note / send_message (flagship task only)
+- `protean/tools/` — create_event / save_note (flagship task only)
 - `protean/memory/` — semantic (FTS5) / episodic / procedural (SKILL.md) +
   `retrieval_gate.py` (hero 1) + `consolidation.py` (every N exchanges)
 - `protean/ops/` — tracing (JSONL + OTel), dashboard (localhost:7777), release_gate,
   `compare_history.py` (the Compare arena's own JSONL scoreboard — never state.db)
-- `evals/deterministic/` (0/1, pytest) vs `evals/judge/` (DeepEval, scored) — never mix
+- `tests/regression/` (0/1, pytest) vs `tests/live/` (DeepEval, scored) — never mix
 - Runtime state lives in `.protean/` (state.db, calendar.ics, outbox/, traces/) — gitignored
 
 ## Rules
@@ -38,10 +38,10 @@ for its own sake is not.
   from GitHub, and uncommitted work has been lost to branch switches before. Use the `/ship`
   skill. If several milestones land in one session, commit each as its own logical commit.
 - **Gate before push**: `make gate` (deterministic must pass; judge runs with a key).
-  When a live bug is found, fix it AND add a regression case to `evals/deterministic/`.
+  When a live bug is found, fix it AND add a regression case to `tests/regression/`.
 - **No emojis** in any UI surface (dashboard, CLI output, README prose).
 - **No new dependencies without discussion** — the core is stdlib + anthropic/openai.
-  Optional features go behind extras (`[voice]`, `[telegram]`, ...).
+  Optional features go behind extras.
 - **Scope**: scheduling is the flagship teaching task, but the project is growing toward a
   full assistant. New capabilities (providers, tools, gateways, integrations) are welcome
   when they're self-contained, tested, and keep the core legible. Reject only complexity
@@ -51,5 +51,5 @@ for its own sake is not.
 
 ## Commands
 
-`make run` · `make voice` · `make dashboard` (7777) · `make trace` (6006) ·
-`make eval` · `make gate` · `make lint` · tests live under `evals/`, not `tests/`
+`make run` · `make dashboard` (7777) · `make trace` (6006) ·
+`make eval` · `make gate` · `make lint` · tests live under `tests/`, not `tests/`

@@ -17,8 +17,9 @@ End-loop guardrails (the orange box's exit conditions):
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 import anthropic
 
@@ -47,6 +48,7 @@ def run_loop(
     max_tokens: int = 2048,
     observer: Observer | None = None,
     stream: bool = False,
+    thinking: bool = False,
 ) -> LoopResult:
     """Run one agent turn. `messages` is mutated in place — after the call it
     contains the full working memory of the turn (assistant thoughts, tool
@@ -58,6 +60,10 @@ def run_loop(
     notify = observer or (lambda kind, ev: None)
     result = LoopResult(reply="")
     can_stream = stream and hasattr(client.messages, "stream")
+    # Only adapters that explicitly advertise native support receive this
+    # non-standard argument.  Yunwu maps it to the OpenAI-compatible request
+    # body `thinking: {type: enabled|disabled}`.
+    thinking_kw = {"thinking": thinking} if getattr(client, "supports_native_thinking", False) else {}
 
     for iteration in range(1, max_iterations + 1):
         result.iterations = iteration
@@ -67,8 +73,12 @@ def run_loop(
         if can_stream:
             try:
                 with client.messages.stream(
-                    model=model, system=system, messages=messages,
-                    tools=tools.schemas(), max_tokens=max_tokens,
+                    model=model,
+                    system=system,
+                    messages=messages,
+                    tools=tools.schemas(),
+                    max_tokens=max_tokens,
+                    **thinking_kw,
                 ) as s:
                     for delta in s.text_stream:
                         notify("text", {"delta": delta})
@@ -82,9 +92,16 @@ def run_loop(
                 messages=messages,
                 tools=tools.schemas(),
                 max_tokens=max_tokens,
+                **thinking_kw,
             )
-        notify("llm", {"iteration": iteration, "stop_reason": response.stop_reason,
-                       "usage": {"in": response.usage.input_tokens, "out": response.usage.output_tokens}})
+        notify(
+            "llm",
+            {
+                "iteration": iteration,
+                "stop_reason": response.stop_reason,
+                "usage": {"in": response.usage.input_tokens, "out": response.usage.output_tokens},
+            },
+        )
 
         # the assistant's turn (text and/or tool requests) joins working memory
         messages.append({"role": "assistant", "content": response.content})
@@ -103,11 +120,11 @@ def run_loop(
             event = {"tool": call.name, "args": call.input, "output": output}
             result.tool_calls.append(event)
             notify("tool", event)
-            tool_results.append(
-                {"type": "tool_result", "tool_use_id": call.id, "content": output}
-            )
+            tool_results.append({"type": "tool_result", "tool_use_id": call.id, "content": output})
         messages.append({"role": "user", "content": tool_results})
 
     # ---- guardrail 2: ran out of iterations
-    result.reply = "(I hit my iteration limit before finishing — try breaking the request into smaller steps.)"
+    result.reply = (
+        "(I hit my iteration limit before finishing — try breaking the request into smaller steps.)"
+    )
     return result

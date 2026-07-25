@@ -6,7 +6,7 @@ fire, with the expected args, and did enough of the loop actually run. Keeping
 that judgment here means the terminal number and the on-screen number can never
 drift apart.
 
-A "case" is one line of `evals/dataset.jsonl`: an input prompt plus its expected
+A "case" is one line of `tests/benchmarks/agentic_cases.jsonl`: an input prompt plus its expected
 outcome (`expect_tool` / `expect_in_args` / `expect_min_tool_calls` /
 `setup_fact`). Completion is the honest, judge-free axis — it's the local mirror
 of a tau-bench / SWE-bench style outcome check (did the end-state match), not a
@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-_DATASET = Path(__file__).resolve().parents[2] / "evals" / "dataset.jsonl"
+_DATASET = Path(__file__).resolve().parents[2] / "tests" / "benchmarks" / "agentic_cases.jsonl"
 
 
 def load_cases() -> list[dict]:
@@ -52,7 +52,7 @@ def case_for_message(message: str, cases: list[dict] | None = None) -> dict | No
     match), so a race on a KNOWN task gets a Completion score. Returns None for a
     free-form prompt — the arena still shows speed/cost/tokens, just no score."""
     msg = (message or "").strip()
-    for case in (cases if cases is not None else load_cases()):
+    for case in cases if cases is not None else load_cases():
         if (case.get("input") or "").strip() == msg:
             return case
     return None

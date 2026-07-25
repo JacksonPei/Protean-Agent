@@ -23,9 +23,8 @@ runs the bootstrap and must load last**.
 | `render.js`  | formatters + chat card renderers (`stagesRow`/`teleFooter`) + chatlog + streaming + `sendChat` |
 | `diagram.js` | `archSVG` (the architecture chart) **and** its live animation (`STAGE`/`hot`/`pollEvents`) |
 | `views.js`   | subtab/db helpers, SQL console, Memory/Tools sub-views, the `VIEWS` router object |
-| `compare.js` | the Model arena (`Compare` tab) — race one message through several models at once |
 | `dock.js`    | chat sessions/history (`loadThreadInto`), model chip, stats toggle |
-| `main.js`    | `render`/`refresh` loop, resizers, voice, and the bootstrap (**loads last**) |
+| `main.js`    | `render`/`refresh` loop, resizers, and the bootstrap (**loads last**) |
 
 Data flows one way: `refresh()` (main.js) fetches `/api/data` into the global
 `D`, then `render()` writes `VIEWS[hash](D)` into `#view`. Every mutation
@@ -52,4 +51,4 @@ Frontend logic is not unit-tested; verify in the browser preview:
 `make dashboard` (or the preview tool) → hard-reload `localhost:7777` → click the
 sidebar tabs and the chat dock → check the console shows **zero errors**. The
 Python side (`dashboard.py` endpoints, `_thread_history`, pins, session resume)
-*is* covered by `evals/deterministic/`.
+*is* covered by `tests/regression/`.

@@ -26,11 +26,11 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
-WORKSPACE_ENV = "PROTEAN_WORKSPACE"          # root dir; default ./protean_workspace
-AUTORUN_ENV = "PROTEAN_DELEGATE_AUTORUN"     # "0"/"false"/"no" to disable auto-run
+WORKSPACE_ENV = "PROTEAN_WORKSPACE"  # root dir; default ./protean_workspace
+AUTORUN_ENV = "PROTEAN_DELEGATE_AUTORUN"  # "0"/"false"/"no" to disable auto-run
 RUN_TIMEOUT = int(os.getenv("PROTEAN_AUTORUN_TIMEOUT", "30"))
 _OURS = {"MANIFEST.md", "run.log", "pi-transcript.log"}
 _ENTRY_PREFS = ("main.py", "app.py", "run.py", "game.py")
@@ -47,7 +47,7 @@ def _slug(text: str, n: int = 4) -> str:
 
 def new_run_folder(model: str, task: str, now: datetime | None = None) -> Path:
     """Create and return a fresh dated run folder for one delegation."""
-    now = now or datetime.now()
+    now = now or datetime.now(UTC)
     name = f"{now.strftime('%H%M%S')}-{_slug(model, 2)}-{_slug(task)}"
     folder = workspace_root() / now.strftime("%Y-%m-%d") / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -57,8 +57,11 @@ def new_run_folder(model: str, task: str, now: datetime | None = None) -> Path:
 def created_files(folder: Path) -> list[Path]:
     """Everything pi wrote in `folder` — excluding our own manifest/logs and
     __pycache__ — newest first."""
-    files = [p for p in folder.rglob("*")
-             if p.is_file() and p.name not in _OURS and "__pycache__" not in p.parts]
+    files = [
+        p
+        for p in folder.rglob("*")
+        if p.is_file() and p.name not in _OURS and "__pycache__" not in p.parts
+    ]
     return sorted(files, key=lambda p: p.stat().st_mtime, reverse=True)
 
 
@@ -88,33 +91,55 @@ def autorun(folder: Path) -> tuple | None:
         return None
     t0 = time.perf_counter()
     try:
-        r = subprocess.run([sys.executable, entry.name], cwd=folder,
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                           timeout=RUN_TIMEOUT, check=False)
+        r = subprocess.run(
+            [sys.executable, entry.name],
+            cwd=folder,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=RUN_TIMEOUT,
+            check=False,
+        )
         out = (r.stdout + r.stderr).strip()
         result = (entry.name, r.returncode, out, round(time.perf_counter() - t0, 1))
     except subprocess.TimeoutExpired:
-        result = (entry.name, None,
-                  f"(still running after {RUN_TIMEOUT}s — likely interactive; stopped)",
-                  RUN_TIMEOUT)
+        result = (
+            entry.name,
+            None,
+            f"(still running after {RUN_TIMEOUT}s — likely interactive; stopped)",
+            RUN_TIMEOUT,
+        )
     except OSError as exc:
         result = (entry.name, -1, f"couldn't launch: {exc}", 0.0)
-    (folder / "run.log").write_text(
-        f"$ python3 {result[0]}\nexit: {result[1]}\n\n{result[2]}\n")
+    (folder / "run.log").write_text(f"$ python3 {result[0]}\nexit: {result[1]}\n\n{result[2]}\n")
     return result
 
 
-def write_manifest(folder: Path, provider: str, model: str, task: str,
-                   files: list[Path], run: tuple | None) -> None:
+def write_manifest(
+    folder: Path, provider: str, model: str, task: str, files: list[Path], run: tuple | None
+) -> None:
     """Document the run: date (from the folder), model, task, files, run result."""
     when = f"{folder.parent.name} {folder.name.split('-')[0]}"
-    lines = [f"# Delegated coding run — {when}", "",
-             f"- Model: `{provider}:{model}`",
-             f"- Task: {task}", "", "## Files created"]
-    lines += [f"- `{p.relative_to(folder)}` ({p.stat().st_size} bytes)" for p in files] or ["- (none)"]
+    lines = [
+        f"# Delegated coding run — {when}",
+        "",
+        f"- Model: `{provider}:{model}`",
+        f"- Task: {task}",
+        "",
+        "## Files created",
+    ]
+    lines += [f"- `{p.relative_to(folder)}` ({p.stat().st_size} bytes)" for p in files] or [
+        "- (none)"
+    ]
     if run is not None:
         entry, code, out, secs = run
         status = "still running (interactive?)" if code is None else f"exit {code}"
-        lines += ["", f"## Auto-run: `python3 {entry}` — {status} in {secs}s", "",
-                  "```", out[:2000], "```"]
+        lines += [
+            "",
+            f"## Auto-run: `python3 {entry}` — {status} in {secs}s",
+            "",
+            "```",
+            out[:2000],
+            "```",
+        ]
     (folder / "MANIFEST.md").write_text("\n".join(lines) + "\n")

@@ -11,7 +11,6 @@ away. What persists lives in protean/memory. Working memory =
 
 from __future__ import annotations
 
-
 from protean.config import Settings
 
 DEFAULT_SOUL = """\
@@ -27,7 +26,6 @@ Rules:
   list_events — you CAN read the calendar, not just write to it.
 - When the user shares something durable about a person, project, or preference,
   use save_note to remember it.
-- When asked to message someone, use send_message (it drafts to a local outbox).
 - If memory context is provided below, trust it — it came from your own store.
 - Call each tool at most once per request. Your history shows [tools used: ...]
   lines for past turns — if a tool already ran, do NOT run it again; answer
@@ -67,13 +65,22 @@ class Session:
         # The agent runs on your laptop, so it should know your laptop's clock.
         # Local time WITH the timezone name — enough to resolve "in 30 minutes".
         now = datetime.now().astimezone()
-        parts = [load_soul(self.settings),
-                 f"\nRight now it is {now:%A, %Y-%m-%d %H:%M} ({now:%Z}, UTC{now:%z}).",
-                 # the agent should know its own brain — "what model are you?"
-                 # is the first question every curious user asks
-                 f"Your model: you are running on '{self.settings.model}' via the "
-                 f"'{self.settings.provider}' provider, inside Protean, a local-first "
-                 f"open-source agent harness (github.com/JacksonPei/Protean-Agent)."]
+        parts = [
+            load_soul(self.settings),
+            f"\nRight now it is {now:%A, %Y-%m-%d %H:%M} ({now:%Z}, UTC{now:%z}).",
+            # the agent should know its own brain — "what model are you?"
+            # is the first question every curious user asks
+            (
+                f"Your model: you are running on '{self.settings.model}' via the "
+                f"'{self.settings.provider}' provider, inside Protean, a local-first "
+                f"open-source agent harness (github.com/JacksonPei/Protean-Agent)."
+            ),
+        ]
+        if self.settings.loop_thinking:
+            parts.append(
+                "\nThink carefully before acting or replying. Keep your reasoning private; return only "
+                "the final answer and any necessary tool calls."
+            )
 
         if self.memory is not None:
             # Hero moment #1: a cheap judge decides IF we retrieve at all —
@@ -88,8 +95,14 @@ class Session:
 
         return "\n".join(parts)
 
-    def add_exchange(self, user_message: str, reply: str, tool_calls: list | None = None,
-                     source: str = "cli", meta: dict | None = None) -> None:
+    def add_exchange(
+        self,
+        user_message: str,
+        reply: str,
+        tool_calls: list | None = None,
+        source: str = "cli",
+        meta: dict | None = None,
+    ) -> None:
         """Record the turn in history (working memory) and, if memory is wired,
         in the chat log (so consolidation can distill it later).
 
@@ -104,8 +117,9 @@ class Session:
         self.history.append({"role": "user", "content": user_message})
         self.history.append({"role": "assistant", "content": record})
         if self.memory is not None:
-            self.memory.log_chat(user_message, record, session_id=self.session_id,
-                                 source=source, meta=meta)
+            self.memory.log_chat(
+                user_message, record, session_id=self.session_id, source=source, meta=meta
+            )
 
     # ---- session lifecycle (the "New chat" / history feature)
     # A session is just a tag on chat_log rows. Starting a new one clears working

@@ -21,13 +21,13 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from protean.config import Settings
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
 class Tracer:
@@ -36,7 +36,7 @@ class Tracer:
 
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.path = settings.home / "traces" / f"{datetime.now().strftime('%Y-%m-%d')}.jsonl"
+        self.path = settings.home / "traces" / f"{datetime.now(UTC).strftime('%Y-%m-%d')}.jsonl"
         self._otel_tracer = self._init_otel(settings)
         self._span_ctx = None
 
@@ -58,8 +58,10 @@ class Tracer:
             self._otel_provider = provider
             return trace.get_tracer("protean")
         except ImportError:
-            print("(tracing) OTEL endpoint set but opentelemetry not installed — "
-                  "pip install 'protean-agent[tracing]'. JSONL tracing still on.")
+            print(
+                "(tracing) OTEL endpoint set but opentelemetry not installed — "
+                "pip install 'protean-agent[tracing]'. JSONL tracing still on."
+            )
             return None
 
     def _write(self, record: dict) -> None:
@@ -74,9 +76,15 @@ class Tracer:
         the dashboard. Tokens are the ground truth; dollar cost is derived from
         them (pricing can change), so we store tokens + provider/model."""
         usage = event.get("usage", {})
-        record = {"ts": _now(), "provider": self.settings.provider,
-                  "model": self.settings.model or "", "kind": "loop",
-                  "in": usage.get("in", 0), "out": usage.get("out", 0)}
+        record = {
+            "ts": _now(),
+            "run_id": getattr(self, "_run_id", None),
+            "provider": self.settings.provider,
+            "model": self.settings.model or "",
+            "kind": "loop",
+            "in": usage.get("in", 0),
+            "out": usage.get("out", 0),
+        }
         with (self.settings.home / "usage.jsonl").open("a") as f:
             f.write(json.dumps(record) + "\n")
 
@@ -88,9 +96,13 @@ class Tracer:
             self._record_usage(event)
             # stamp WHICH brain answered — in a multi-model world (shootouts,
             # live model switching) a trace without the model is half a trace
-            event = {"provider": self.settings.provider,
-                     "model": self.settings.model or "", **event}
-        self._write({"type": kind, **event})
+            event = {
+                "provider": self.settings.provider,
+                "model": self.settings.model or "",
+                **event,
+            }
+        run_id = getattr(self, "_run_id", None)
+        self._write({"type": kind, **({"run_id": run_id} if run_id else {}), **event})
         if self._otel_tracer and self._span_ctx is not None:
             with self._otel_tracer.start_as_current_span(
                 f"{kind}.{event.get('tool', event.get('decision', ''))}".rstrip("."),
@@ -103,23 +115,35 @@ class Tracer:
 
     # ---- one run = one root span + turn_start/turn_end JSONL markers
     @contextmanager
-    def turn(self, user_message: str):
-        self._write({"type": "turn_start", "user_message": user_message})
+    def turn(self, user_message: str, run_id: str | None = None):
+        """Open one traceable run. ``run_id`` joins trace, chat metadata and
+        online evaluation records even when several turns share a date file."""
+        self._run_id = run_id
+        self._write({"type": "turn_start", "user_message": user_message, **({"run_id": run_id} if run_id else {})})
         if self._otel_tracer:
             with self._otel_tracer.start_as_current_span(
                 "agent_run",
-                attributes={"openinference.span.kind": "AGENT", "protean.user_message": user_message},
+                attributes={
+                    "openinference.span.kind": "AGENT",
+                    "protean.user_message": user_message,
+                },
             ) as span:
                 self._span_ctx = span
                 try:
                     yield self
                 finally:
                     self._span_ctx = None
+                    self._run_id = None
         else:
-            yield self
+            try:
+                yield self
+            finally:
+                self._run_id = None
 
-    def end_turn(self, reply: str, iterations: int) -> None:
-        self._write({"type": "turn_end", "reply": reply, "iterations": iterations})
+    def end_turn(self, reply: str, iterations: int, run_id: str | None = None, **meta) -> None:
+        self._write(
+            {"type": "turn_end", "reply": reply, "iterations": iterations, **({"run_id": run_id} if run_id else {}), **meta}
+        )
         if getattr(self, "_otel_provider", None):
             # flush per turn: the trace should survive even a killed process
             self._otel_provider.force_flush(timeout_millis=2000)
@@ -128,7 +152,9 @@ class Tracer:
 def compose(*observers) -> callable:
     """Fan one loop event out to several observers (gateway display + tracer)."""
     active = [o for o in observers if o]
+
     def fanout(kind: str, event: dict) -> None:
         for obs in active:
             obs(kind, event)
+
     return fanout
